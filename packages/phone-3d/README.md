@@ -67,4 +67,6 @@ engine.dispose();
 
 ## License
 
-MIT © 2026 4xii
+MIT © 2026 4xi
+
+> **Disclaimer:** MobiStage is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Apple Inc. `iPhone`, `iOS`, `Dynamic Island`, and `Super Retina XDR` are trademarks of Apple Inc.

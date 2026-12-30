@@ -17,7 +17,7 @@ export default defineConfig({
     rollupOptions: {
       external: ['react', 'react-dom', 'react/jsx-runtime', 'three'],
     },
-    sourcemap: true,
+    sourcemap: false,
     emptyOutDir: true,
   },
 });

@@ -35,6 +35,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Run unit tests
+        run: pnpm test
+
       - name: Build Studio
         run: pnpm build:studio
 

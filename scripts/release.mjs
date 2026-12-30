@@ -87,6 +87,7 @@ if (existingTag) {
 // 3. Verify typecheck, build, and npm pack
 run('pnpm build:lib');
 run('pnpm typecheck');
+run('pnpm test');
 run('pnpm build:studio');
 run('npm pack --dry-run', { cwd: resolve(ROOT, 'packages/phone-3d') });
 
@@ -104,8 +105,38 @@ for (const rel of PACKAGE_FILES) {
   console.log(`Updated ${rel} -> ${nextVersion}`);
 }
 
+// 4b. Auto-prepend new section to CHANGELOG.md from commits since last tag
+const changelogPath = resolve(ROOT, 'CHANGELOG.md');
+const changelog = readFileSync(changelogPath, 'utf8');
+if (!changelog.includes(`## [${nextVersion}]`)) {
+  const date = new Date().toISOString().slice(0, 10);
+  let lastTag = '';
+  try {
+    lastTag = capture('git describe --tags --abbrev=0');
+  } catch {
+    lastTag = '';
+  }
+  const range = lastTag ? `${lastTag}..HEAD` : 'HEAD';
+  const rawLog = capture(`git log ${range} --pretty=format:"- %s"`);
+  const lines = rawLog
+    ? rawLog
+        .split('\n')
+        .filter((l) => l && !l.startsWith('- chore(release):'))
+        .join('\n')
+    : '- Maintenance release.';
+  const section = `## [${nextVersion}] - ${date}\n\n### Changes\n${lines}\n\n`;
+  const marker = '## [';
+  const idx = changelog.indexOf(marker);
+  const nextChangelog =
+    idx >= 0
+      ? changelog.slice(0, idx) + section + changelog.slice(idx)
+      : `${changelog.trimEnd()}\n\n${section}`;
+  writeFileSync(changelogPath, nextChangelog, 'utf8');
+  console.log(`Updated CHANGELOG.md -> [${nextVersion}]`);
+}
+
 // 5. Commit, tag, and push
-run(`git add ${PACKAGE_FILES.join(' ')}`);
+run(`git add ${PACKAGE_FILES.join(' ')} CHANGELOG.md`);
 run(`git commit -m "chore(release): ${tag}"`);
 run(`git tag -a ${tag} -m "Release ${tag}"`);
 

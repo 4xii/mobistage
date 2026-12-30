@@ -54,6 +54,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Run unit tests
+        run: pnpm test
+
       - name: Check npm tarball
         working-directory: packages/phone-3d
         run: npm pack --dry-run
