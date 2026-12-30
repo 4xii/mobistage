@@ -571,6 +571,43 @@ export const DEVICE_LIST: DeviceSpec[] = [
   DEVICE_PRESETS['iphone-17-pro-max'],
 ];
 
+/** Non-foldable (bar) devices only — convenient when foldable previews should be excluded. */
+export const BAR_DEVICE_LIST: DeviceSpec[] = DEVICE_LIST.filter((d) => !d.isFoldable);
+
+/** Filter the device catalog by foldable capability or explicit allowlist. */
+export function filterDevices(options?: {
+  includeFoldable?: boolean;
+  allowedModels?: readonly DeviceId[];
+}): DeviceSpec[] {
+  let list = DEVICE_LIST;
+  if (options?.includeFoldable === false) {
+    list = list.filter((d) => !d.isFoldable);
+  }
+  if (options?.allowedModels) {
+    const allow = new Set(options.allowedModels);
+    list = list.filter((d) => allow.has(d.id));
+  }
+  return list;
+}
+
+/**
+ * Computes a camera distance that keeps a subject of `subjectWidth` world units
+ * comfortably framed even inside narrow portrait containers.
+ */
+export function computeAspectFitDistance(
+  baseDistance: number,
+  containerAspect: number,
+  subjectWidth: number,
+  fovDeg = 26,
+  fillRatio = 0.8
+): number {
+  if (!Number.isFinite(containerAspect) || containerAspect <= 0) return baseDistance;
+  const halfFovRad = (fovDeg * Math.PI) / 360;
+  const halfWidth = subjectWidth / 2;
+  const required = halfWidth / (Math.tan(halfFovRad) * containerAspect * fillRatio);
+  return Math.max(baseDistance, Math.min(22, required));
+}
+
 export function getDeviceSpec(id: DeviceId = 'iphone-duo'): DeviceSpec {
   return DEVICE_PRESETS[id] ?? DEVICE_PRESETS['iphone-duo'];
 }

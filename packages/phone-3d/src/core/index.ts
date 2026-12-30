@@ -2,8 +2,11 @@ export { createPhoneEngine } from './PhoneEngine';
 export {
   DEVICE_PRESETS,
   DEVICE_LIST,
+  BAR_DEVICE_LIST,
   DUO_POSES,
   DUO_POSE_LIST,
+  filterDevices,
+  computeAspectFitDistance,
   getDeviceSpec,
   getFinishSpec,
   getDuoPoseSpec,

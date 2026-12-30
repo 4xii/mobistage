@@ -98,6 +98,10 @@ export interface Phone3DProps {
   stageOffsetX?: number;
   /** Enable pointer interaction directly inside embedded live URL iframe */
   iframeInteractive?: boolean;
+  /** Reserve top safe-area inset above live URL iframe (true = device default, number = custom px) */
+  iframeSafeAreaTop?: boolean | number;
+  /** Render a minimal iOS status bar (time/signal/battery) inside the reserved safe area */
+  statusBarOverlay?: boolean;
   /** Telemetry callback (~2Hz) */
   onStats?: (stats: PerfStats) => void;
   /** Fires when user clicks 3D hardware buttons or performs on-screen gestures */
@@ -145,6 +149,8 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
     showStage = true,
     stageOffsetX = 0,
     iframeInteractive = false,
+    iframeSafeAreaTop = false,
+    statusBarOverlay = false,
     onStats,
     onInteraction,
     onReady,
@@ -334,6 +340,17 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
   );
 
   const isCompactIsland = projection?.cutout === 'island-compact';
+  const resolvedSafeAreaTop =
+    typeof iframeSafeAreaTop === 'number'
+      ? Math.max(0, iframeSafeAreaTop)
+      : iframeSafeAreaTop
+      ? projection?.safeAreaTop ?? 0
+      : 0;
+  const showIframeStatusBar =
+    statusBarOverlay && resolvedSafeAreaTop > 0 && statusBarStyle !== 'hidden';
+  const statusBarInk = statusBarStyle === 'dark' ? '#0f172a' : '#f8fafc';
+  const statusBarBg =
+    statusBarStyle === 'dark' ? 'rgba(255, 255, 255, 0.96)' : 'rgba(5, 5, 7, 0.96)';
 
   return (
     <div
@@ -387,14 +404,67 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
             style={{
               position: 'absolute',
-              inset: '-1px',
+              top: resolvedSafeAreaTop > 0 ? `${resolvedSafeAreaTop}px` : '-1px',
+              left: '-1px',
               width: 'calc(100% + 2px)',
-              height: 'calc(100% + 2px)',
+              height:
+                resolvedSafeAreaTop > 0
+                  ? `calc(100% - ${resolvedSafeAreaTop}px + 1px)`
+                  : 'calc(100% + 2px)',
               border: 'none',
               display: 'block',
               backgroundColor: 'transparent',
             }}
           />
+
+          {showIframeStatusBar && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: `${resolvedSafeAreaTop}px`,
+                background: statusBarBg,
+                color: statusBarInk,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0 24px',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
+                fontSize: 15,
+                fontWeight: 600,
+                letterSpacing: '-0.01em',
+                pointerEvents: 'none',
+              }}
+            >
+              <span>9:41</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <span style={{ fontSize: 11, letterSpacing: '0.02em' }}>5G</span>
+                <span
+                  style={{
+                    width: 22,
+                    height: 11,
+                    borderRadius: 3,
+                    border: `1.5px solid ${statusBarInk}`,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: 1.5,
+                    opacity: 0.9,
+                  }}
+                >
+                  <span
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      borderRadius: 1.2,
+                      background: statusBarInk,
+                    }}
+                  />
+                </span>
+              </span>
+            </div>
+          )}
 
           <div
             style={{

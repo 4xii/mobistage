@@ -17,8 +17,14 @@ import type {
   PowerState,
   ScreenFit,
   ScreenPreviewMode,
+  ScreenProjectionState,
 } from './types';
-import { getDeviceSpec, getDuoPoseSpec, getFinishSpec } from './specs';
+import {
+  computeAspectFitDistance,
+  getDeviceSpec,
+  getDuoPoseSpec,
+  getFinishSpec,
+} from './specs';
 import { createStudioEnvironment } from './environment';
 import { createDeviceMaterials, type DeviceMaterials } from './materials';
 import { renderSampleScreenCanvas } from './sampleScreens';
@@ -165,6 +171,51 @@ function createCoverFitCanvas(
 
   ctx.drawImage(source, dx, dy, dw, dh);
   return canvas;
+}
+
+function renderUrlFoldedFallbackCanvas(targetW: number, targetH: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = targetW;
+  c.height = targetH;
+  const ctx = c.getContext('2d')!;
+  // Keep bezel border OLED-black so zero edge bleed occurs beneath the flat live iframe
+  ctx.fillStyle = '#050507';
+  ctx.fillRect(0, 0, targetW, targetH);
+
+  const cx = targetW / 2;
+  const cy = targetH / 2;
+  const cardW = Math.min(targetW * 0.56, 860);
+  const cardH = Math.min(targetH * 0.24, 280);
+  const r = 36;
+  const x = cx - cardW / 2;
+  const y = cy - cardH / 2;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + cardW, y, x + cardW, y + cardH, r);
+  ctx.arcTo(x + cardW, y + cardH, x, y + cardH, r);
+  ctx.arcTo(x, y + cardH, x, y, r);
+  ctx.arcTo(x, y, x + cardW, y, r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  const titleSize = Math.max(20, Math.round(targetH * 0.024));
+  const subSize = Math.max(15, Math.round(targetH * 0.017));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.font = `600 ${titleSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+  ctx.fillText('Live URL paused while folded', cx, cy - subSize * 1.1);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+  ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+  ctx.fillText('Unfold to 180° or close to 0° for live iframe preview', cx, cy + titleSize * 0.9);
+  ctx.restore();
+  return c;
 }
 
 /**
@@ -343,7 +394,12 @@ export function createPhoneEngine(
   };
 
   let spec: DeviceSpec = getDeviceSpec(options.model);
-  let activePose: DuoPose = options.pose ?? 'book';
+  const initialSourceIsUrl = options.source.type === 'url';
+  let activePose: DuoPose =
+    options.pose ??
+    (spec.isFoldable && initialSourceIsUrl && initialOptions.foldAngle === undefined
+      ? 'flat-landscape'
+      : 'book');
   let currentFold =
     options.foldAngle ?? (spec.isFoldable ? getDuoPoseSpec(activePose).foldAngle : 180);
   let targetFold = currentFold;
@@ -499,7 +555,7 @@ export function createPhoneEngine(
   controls.dampingFactor = 0.068;
   controls.enablePan = false;
   controls.minDistance = 2.6;
-  controls.maxDistance = 16.0;
+  controls.maxDistance = 22.0;
   controls.maxPolarAngle = Math.PI * 0.92;
   controls.minPolarAngle = Math.PI * 0.08;
   controls.enabled = options.interactive;
@@ -721,14 +777,20 @@ export function createPhoneEngine(
       const isLight = col.r * 0.299 + col.g * 0.587 + col.b * 0.114 > 0.65;
       assign(createPlaceholderTexture(src.value), false, isLight);
     } else if (src.type === 'url') {
-      // Pure OLED bezel-matched black behind the projective CSS3D live iframe so zero white edge/corner can ever bleed through
-      const c = document.createElement('canvas');
-      c.width = canvasW;
-      c.height = canvasH;
-      const ctx = c.getContext('2d')!;
-      ctx.fillStyle = '#050507';
-      ctx.fillRect(0, 0, canvasW, canvasH);
-      assign(new THREE.CanvasTexture(c), false, false);
+      // On foldable inner displays, render a subtle paused hint (covered seamlessly by iframe when flat 180°).
+      // On bar phones & outer cover displays, keep pure OLED bezel-matched black so zero edge bleed occurs.
+      if (targetSpec.isFoldable && !isCover) {
+        const c = renderUrlFoldedFallbackCanvas(canvasW, canvasH);
+        assign(new THREE.CanvasTexture(c), false, false);
+      } else {
+        const c = document.createElement('canvas');
+        c.width = canvasW;
+        c.height = canvasH;
+        const ctx = c.getContext('2d')!;
+        ctx.fillStyle = '#050507';
+        ctx.fillRect(0, 0, canvasW, canvasH);
+        assign(new THREE.CanvasTexture(c), false, false);
+      }
     } else if (src.type === 'image') {
       const img = new Image();
       img.crossOrigin = 'anonymous';
@@ -898,6 +960,34 @@ export function createPhoneEngine(
     needsRender = true;
   };
 
+  const getSubjectWidth = (targetSpec: DeviceSpec, pose: DuoPose, foldDeg: number): number => {
+    if (!targetSpec.isFoldable) return targetSpec.width * 1.15;
+    if (pose === 'closed' || pose === 'tent') return targetSpec.width * 1.18;
+    if (pose === 'flat-portrait' || pose === 'tabletop') return targetSpec.height * 1.05;
+    const gap = (targetSpec.hingeHalfGap ?? 0.024) * 2;
+    const halfRad = (Math.max(90, Math.min(180, foldDeg)) * Math.PI) / 360;
+    return (targetSpec.width * 2 * Math.sin(halfRad) + gap) * 1.08;
+  };
+
+  const applyAspectFitToCameraGoal = (
+    pos: THREE.Vector3,
+    target: THREE.Vector3,
+    pose = activePose,
+    foldDeg = targetFold
+  ): THREE.Vector3 => {
+    const offset = pos.clone().sub(target);
+    const baseDist = offset.length();
+    if (baseDist < 1e-4) return pos;
+    const aspect = camera.aspect || 1;
+    const subjectWidth = getSubjectWidth(spec, pose, foldDeg);
+    const fitDist = computeAspectFitDistance(baseDist, aspect, subjectWidth, camera.fov, 0.82);
+    if (fitDist > baseDist) {
+      offset.setLength(fitDist);
+      return target.clone().add(offset);
+    }
+    return pos;
+  };
+
   const computeCameraGoal = (preset: CameraPreset): { pos: THREE.Vector3; target: THREE.Vector3 } => {
     const target = new THREE.Vector3(0, -0.18, 0);
     const isMax = spec.id === 'iphone-18-pro-max' || spec.id === 'iphone-17-pro-max';
@@ -905,27 +995,37 @@ export function createPhoneEngine(
 
     if (spec.isFoldable && preset === 'hero') {
       const pSpec = getDuoPoseSpec(activePose);
+      const rawPos = new THREE.Vector3(...pSpec.cameraPos);
+      const rawTarget = new THREE.Vector3(...pSpec.cameraTarget);
       return {
-        pos: new THREE.Vector3(...pSpec.cameraPos),
-        target: new THREE.Vector3(...pSpec.cameraTarget),
+        pos: applyAspectFitToCameraGoal(rawPos, rawTarget, activePose, pSpec.foldAngle),
+        target: rawTarget,
       };
     }
 
+    let rawPos: THREE.Vector3;
     switch (preset) {
       case 'front':
-        return { pos: new THREE.Vector3(0, target.y + 0.1, baseDist * 0.85), target };
+        rawPos = new THREE.Vector3(0, target.y + 0.1, baseDist * 0.85);
+        break;
       case 'back':
-        return { pos: new THREE.Vector3(0.28, target.y + 0.9, -baseDist * 0.88), target };
+        rawPos = new THREE.Vector3(0.28, target.y + 0.9, -baseDist * 0.88);
+        break;
       case 'side':
-        return { pos: new THREE.Vector3(baseDist * 0.78, target.y + 0.8, 0.9), target };
+        rawPos = new THREE.Vector3(baseDist * 0.78, target.y + 0.8, 0.9);
+        break;
       case 'hinge':
-        return { pos: new THREE.Vector3(-2.8, target.y + 1.0, -6.2), target };
+        rawPos = new THREE.Vector3(-2.8, target.y + 1.0, -6.2);
+        break;
       case 'quarter':
-        return { pos: new THREE.Vector3(2.4, target.y + 1.5, baseDist * 0.90), target };
+        rawPos = new THREE.Vector3(2.4, target.y + 1.5, baseDist * 0.90);
+        break;
       case 'hero':
       default:
-        return { pos: new THREE.Vector3(0.58, target.y + 1.9, baseDist), target };
+        rawPos = new THREE.Vector3(0.58, target.y + 1.9, baseDist);
+        break;
     }
+    return { pos: applyAspectFitToCameraGoal(rawPos, target), target };
   };
 
   const startSphericalCameraTransition = (
@@ -992,6 +1092,14 @@ export function createPhoneEngine(
       }
     }
 
+    const pTarget = new THREE.Vector3(...pSpec.cameraTarget);
+    const pCamPos = applyAspectFitToCameraGoal(
+      new THREE.Vector3(...pSpec.cameraPos),
+      pTarget,
+      pose,
+      pSpec.foldAngle
+    );
+
     if (instant) {
       activeChoreo = null;
       currentFold = targetFold;
@@ -1000,12 +1108,7 @@ export function createPhoneEngine(
       builtDevice?.poseRig.quaternion.copy(currentPoseQuat);
       if (builtDevice) builtDevice.poseRig.position.y = currentPoseOffsetY;
       updateShadowForState();
-      startSphericalCameraTransition(
-        new THREE.Vector3(...pSpec.cameraPos),
-        new THREE.Vector3(...pSpec.cameraTarget),
-        0,
-        true
-      );
+      startSphericalCameraTransition(pCamPos, pTarget, 0, true);
       hudDirty = true;
       needsRender = true;
       options.onInteraction?.({ type: 'pose-change', pose });
@@ -1023,8 +1126,8 @@ export function createPhoneEngine(
         new THREE.Euler(pSpec.rigRotation[0], pSpec.rigRotation[1], pSpec.rigRotation[2], 'XYZ')
       );
       const startOffset = camera.position.clone().sub(controls.target);
-      const endTarget = new THREE.Vector3(...pSpec.cameraTarget);
-      const endOffset = new THREE.Vector3(...pSpec.cameraPos).sub(endTarget);
+      const endTarget = pTarget.clone();
+      const endOffset = pCamPos.clone().sub(endTarget);
       const startSph = new THREE.Spherical().setFromVector3(startOffset);
       const endSph = new THREE.Spherical().setFromVector3(endOffset);
 
@@ -1050,12 +1153,7 @@ export function createPhoneEngine(
     } else {
       activeChoreo = null;
       setPoseQuaternionTarget(pose, false);
-      startSphericalCameraTransition(
-        new THREE.Vector3(...pSpec.cameraPos),
-        new THREE.Vector3(...pSpec.cameraTarget),
-        0.74,
-        false
-      );
+      startSphericalCameraTransition(pCamPos, pTarget, 0.74, false);
     }
 
     updateShadowForState();
@@ -1464,16 +1562,25 @@ export function createPhoneEngine(
 
     const cutoutStyle =
       surface === 'cover' ? 'punch-right' : spec.isFoldable ? 'none' : spec.cutout;
+    const safeAreaTop =
+      options.showCutout && cutoutStyle === 'island'
+        ? 54
+        : options.showCutout && cutoutStyle === 'island-compact'
+        ? 50
+        : 0;
 
-    const emitHidden = () => {
+    const emitHidden = (hiddenReason: ScreenProjectionState['hiddenReason']) => {
       options.onScreenProject?.({
         visible: false,
+        hiddenReason,
         surface: 'none',
         width: 0,
         height: 0,
         transform: 'none',
         opacity: 0,
         borderRadius: '0px',
+        safeAreaTop,
+        statusBarStyle: options.statusBarStyle,
         blurPx: 0,
         screenOpacity: 0,
         cutout: cutoutStyle,
@@ -1483,24 +1590,29 @@ export function createPhoneEngine(
     };
 
     // Hide live flat iframe during active fold bend or App Switcher card deck
-    if (
-      switcherSpring.value > 0.08 ||
-      (spec.isFoldable && surface === 'main' && currentFold >= 28 && currentFold <= 170)
-    ) {
-      emitHidden();
+    if (switcherSpring.value > 0.08) {
+      emitHidden('switcher');
+      return;
+    }
+    if (spec.isFoldable && surface === 'main' && currentFold >= 28 && currentFold <= 170) {
+      emitHidden('folded-bend');
       return;
     }
 
     const quad = builtDevice.getScreenQuad(surface);
     if (!quad) {
-      emitHidden();
+      emitHidden('back-facing');
       return;
     }
 
     const viewDir = camera.position.clone().sub(quad.center).normalize();
     const facing = quad.normal.dot(viewDir);
-    if (facing <= 0.14 || currentPowerLevel < 0.04) {
-      emitHidden();
+    if (currentPowerLevel < 0.04) {
+      emitHidden('power-off');
+      return;
+    }
+    if (facing <= 0.14) {
+      emitHidden('back-facing');
       return;
     }
 
@@ -1525,7 +1637,7 @@ export function createPhoneEngine(
 
     const matrix = computeMatrix3dFromQuad(cssW, cssH, tl, tr, br, bl);
     if (!matrix) {
-      emitHidden();
+      emitHidden('back-facing');
       return;
     }
 
@@ -1539,6 +1651,8 @@ export function createPhoneEngine(
       transform: matrix,
       opacity,
       borderRadius: `${radius}px`,
+      safeAreaTop,
+      statusBarStyle: options.statusBarStyle,
       blurPx: Math.round(totalBlur * 22),
       screenOpacity: currentPowerLevel,
       cutout: cutoutStyle,

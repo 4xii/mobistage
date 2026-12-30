@@ -16,10 +16,12 @@ pnpm add mobistage three
 
 ## Entrypoints
 
-1. React components: `import { Phone3D, PhoneStage, getDeviceSpec, getDuoPoseSpec, DEVICE_LIST, DUO_POSE_LIST } from 'mobistage';`
-2. Framework-agnostic core (Vue / Svelte / Solid / Vanilla TS): `import { createPhoneEngine, getDeviceSpec, getDuoPoseSpec } from 'mobistage/core';`
+1. React components: `import { Phone3D, PhoneStage, getDeviceSpec, getDuoPoseSpec, DEVICE_LIST, BAR_DEVICE_LIST, filterDevices, DUO_POSE_LIST } from 'mobistage';`
+2. Framework-agnostic core (Vue / Svelte / Solid / Vanilla TS): `import { createPhoneEngine, getDeviceSpec, getDuoPoseSpec, BAR_DEVICE_LIST, filterDevices } from 'mobistage/core';`
 
 ## Supported Models (`DeviceId`)
+
+> Note: There is **no** bare `'iphone-18'` id — use `'iphone-18-pro'` or `'iphone-18-pro-max'`. Use `BAR_DEVICE_LIST` or `filterDevices({ includeFoldable: false })` to exclude foldable devices.
 
 - `'iphone-duo'` (foldable, inner 7.6" + outer 5.4" cover display, default finish `'star-white'`, other finish `'night-sky'`)
 - `'iphone-18-pro'` (finishes: `'glacier'`, `'burgundy'`, `'silver'`, `'black'`)
@@ -65,7 +67,9 @@ pnpm add mobistage three
 - `liveActivity`: `'music' | 'timer' | 'delivery' | 'call'`
 - `interactive`: `boolean` (orbit drag/zoom, default `true`)
 - `hardwareInteractive`: `boolean` (clickable 3D side buttons, default `true`)
-- `iframeInteractive`: `boolean` (`<Phone3D />` / `<PhoneStage />`, allows clicking inside live URL iframe)
+- `iframeInteractive`: `boolean` (`<Phone3D />` / `<PhoneStage />`, allows clicking inside live URL iframe; drag inside screen won't orbit — pair with an Interact / Orbit toggle button)
+- `iframeSafeAreaTop`: `boolean | number` (`<Phone3D />` / `<PhoneStage />`, reserves top safe-area inset above live URL iframe so Dynamic Island never overlaps page navbars; `true` uses device default `projection.safeAreaTop`, or pass explicit px)
+- `statusBarOverlay`: `boolean` (`<Phone3D />` / `<PhoneStage />`, renders a minimal iOS `9:41` status bar inside the reserved top safe area, respecting `statusBarStyle: 'light' | 'dark' | 'hidden'`)
 - `showShadow`: `boolean` (default `true`)
 - `showStage`: `boolean` (3D floor dot lattice + pedestal ring + cyclorama dome, default `true`)
 - `autoRotate`: `boolean` (default `false`)
@@ -126,6 +130,9 @@ engine.dispose();
 ## Important Rules for AI Agents
 
 1. Always give the parent container of `<Phone3D />` / `<PhoneStage />` / `createPhoneEngine` an explicit height (e.g. `height: 640px` or `h-screen`).
-2. When using `source={{ type: 'url', url }}`, remind the user that target sites sending `X-Frame-Options: DENY` or restrictive CSP `frame-ancestors` will refuse iframe embedding.
-3. For Vue/Svelte/Vanilla apps, always import from `mobistage/core` so React is not required.
+2. When using `source={{ type: 'url', url }}`, remind the user that:
+   - Target sites sending `X-Frame-Options: DENY` or restrictive CSP `frame-ancestors` will refuse iframe embedding.
+   - Single-plane `matrix3d` live iframes cannot bend along the hinge on `'iphone-duo'` during mid-fold poses (`'book'`, `'tabletop'`). MobiStage auto-opens `'iphone-duo'` to `'flat-landscape'` (180°) when initialized in `url` mode without an explicit pose, and emits `hiddenReason: 'folded-bend'` with a paused fallback card when manually folded.
+   - When using `mobistage/core` with an `onScreenProject` overlay, read `projection.safeAreaTop` (px) to push your iframe below the Dynamic Island.
+3. For Vue/Svelte/Vanilla apps, always import from `mobistage/core` so React is not required. Library dist chunks use unhashed filenames (`core.js`, `PhoneEngine.js`) for straightforward zero-build `importmap` hosting.
 4. Always call `engine.dispose()` on unmount when using `mobistage/core`.

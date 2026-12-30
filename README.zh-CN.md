@@ -85,6 +85,14 @@ const pngDataUrl = await engine.captureSnapshot();
 engine.dispose();
 ```
 
+## 实时网页（`source: { type: 'url' }`）使用说明
+
+- **折叠屏姿态（`iphone-duo`）：** 单平面 `matrix3d` 实时 iframe 无法在半折态（`book`、`tabletop`）沿铰链折弯。在 `url` 模式下未显式指定姿态时，引擎会自动以展开横屏态（`flat-landscape`，180°）启动；若手动折到中间角度，画面会暂停 iframe 并显示柔和的回退提示卡片（`hiddenReason: 'folded-bend'`）。
+- **顶部安全区与状态栏：** 在 `<Phone3D />` / `<PhoneStage />` 上开启 `iframeSafeAreaTop`（及可选 `statusBarOverlay`），即可避开灵动岛遮挡页面顶栏。使用 `mobistage/core` 时可直接读取 `onScreenProject` 回调里的 `projection.safeAreaTop`。
+- **交互与 3D 旋转切换：** 开启 `iframeInteractive` 后，屏幕内拖拽会响应网页交互而不会触发 3D 旋转，建议搭配「交互 / 3D 旋转」切换按钮。
+- **机型筛选：** 可使用 `BAR_DEVICE_LIST` 或 `filterDevices({ includeFoldable: false, allowedModels })` 快速过滤直板机或自定义白名单。
+- **零构建 `importmap`：** 组件库构建产物使用无哈希文件名（`core.js`、`PhoneEngine.js`），方便静态托管。
+
 ## 支持的机型
 
 | Model ID | 名称 | 特性 |

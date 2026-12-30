@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BAR_DEVICE_LIST,
   DEVICE_LIST,
   DEVICE_PRESETS,
   DUO_POSE_LIST,
   DUO_POSES,
+  computeAspectFitDistance,
   computeMatrix3dFromQuad,
+  filterDevices,
   getDeviceSpec,
   getDuoPoseSpec,
   getFinishSpec,
@@ -55,4 +58,22 @@ test('computeMatrix3dFromQuad produces an identity-like matrix for a matching re
   assert.ok(matrix.startsWith('matrix3d(') && matrix.endsWith(')'));
   assert.ok(!matrix.includes('NaN'));
   assert.ok(!matrix.includes('Infinity'));
+});
+
+test('BAR_DEVICE_LIST and filterDevices exclude foldables and honor allowlists', () => {
+  assert.ok(BAR_DEVICE_LIST.length > 0);
+  assert.ok(BAR_DEVICE_LIST.every((d) => !d.isFoldable));
+  assert.equal(filterDevices({ includeFoldable: false }).length, BAR_DEVICE_LIST.length);
+  const subset = filterDevices({ allowedModels: ['iphone-18-pro', 'iphone-18-pro-max'] });
+  assert.deepEqual(
+    subset.map((d) => d.id),
+    ['iphone-18-pro', 'iphone-18-pro-max']
+  );
+});
+
+test('computeAspectFitDistance pulls camera back in narrow portrait containers', () => {
+  const wide = computeAspectFitDistance(10.35, 16 / 9, 3.3, 26, 0.82);
+  const narrow = computeAspectFitDistance(10.35, 460 / 640, 3.3, 26, 0.82);
+  assert.equal(wide, 10.35);
+  assert.ok(narrow > wide, `Expected narrow container distance (${narrow}) > ${wide}`);
 });

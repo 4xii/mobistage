@@ -85,6 +85,14 @@ const pngDataUrl = await engine.captureSnapshot();
 engine.dispose();
 ```
 
+## Live URL (`source: { type: 'url' }`) Notes
+
+- **Foldable poses (`iphone-duo`):** Single-plane `matrix3d` live iframes cannot bend across the hinge during mid-fold poses (`book`, `tabletop`). Initializing `iphone-duo` in `url` mode automatically starts flat (`flat-landscape`, 180°); if manually folded mid-way, MobiStage pauses the iframe and displays a subtle fallback card (`hiddenReason: 'folded-bend'`).
+- **Safe-area inset & status bar:** On `<Phone3D />` / `<PhoneStage />`, set `iframeSafeAreaTop` (and optionally `statusBarOverlay`) so the Dynamic Island does not overlap the embedded page's top navbar. In `mobistage/core`, read `projection.safeAreaTop` from `onScreenProject`.
+- **Interact vs. 3D Orbit:** When `iframeInteractive` is enabled, dragging inside the screen interacts with the page instead of orbiting the 3D device. Provide a simple mode toggle button (`Interact` / `Orbit 3D`) in your UI.
+- **Model filtering:** Use `BAR_DEVICE_LIST` or `filterDevices({ includeFoldable: false, allowedModels })` to restrict selectable models.
+- **Zero-build `importmap`:** Library output chunks (`core.js`, `PhoneEngine.js`) are unhashed for simple static hosting.
+
 ## Supported Devices
 
 | Model ID | Name | Highlights |

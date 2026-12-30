@@ -265,12 +265,18 @@ export interface PhoneEngineOptions {
 
 export interface ScreenProjectionState {
   visible: boolean;
+  /** Optional reason when the live iframe overlay is hidden */
+  hiddenReason?: 'folded-bend' | 'switcher' | 'back-facing' | 'power-off';
   surface: 'main' | 'cover' | 'none';
   width: number;
   height: number;
   transform: string;
   opacity: number;
   borderRadius: string;
+  /** Recommended top safe-area inset in CSS px to clear Dynamic Island / cutout */
+  safeAreaTop: number;
+  /** Current status bar style preference */
+  statusBarStyle: StatusBarStyle;
   /** Current optical blur in px (synced for iframe mode during fold/lock transitions) */
   blurPx: number;
   /** Current OLED power visibility multiplier (0 = off, 1 = on) */
