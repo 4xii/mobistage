@@ -2,6 +2,11 @@
 
 All notable changes to `mobistage` and MobiStage Studio are documented in this file.
 
+## [0.3.1] - 2026-12-30
+
+### Changes
+- fix: use light iOS browser chrome (status bar + address bar) for live URL previews
+
 ## [0.3.0] - 2026-12-30
 
 ### Changes
