@@ -2,6 +2,11 @@
 
 All notable changes to `mobistage` and MobiStage Studio are documented in this file.
 
+## [0.2.0] - 2026-12-30
+
+### Changes
+- chore: move three to peerDependencies, add unit tests, asset sync & chunk splitting
+
 ## [0.1.0] - 2026-12-30
 
 ### Added
