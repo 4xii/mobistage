@@ -2,6 +2,11 @@
 
 All notable changes to `mobistage` and MobiStage Studio are documented in this file.
 
+## [0.3.0] - 2026-12-30
+
+### Changes
+- feat: add share links and fix live URL status bar, HIG guides, and soft keyboard overlays
+
 ## [0.2.2] - 2026-12-30
 
 ### Changes
