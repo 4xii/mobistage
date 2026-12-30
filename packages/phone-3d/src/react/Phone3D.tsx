@@ -361,19 +361,34 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
       : 0;
   const showIframeStatusBar =
     statusBarOverlay && resolvedSafeAreaTop > 0 && statusBarStyle !== 'hidden';
-  const statusBarInk = statusBarStyle === 'dark' ? '#111114' : '#f8fafc';
-  const statusBarBg =
-    statusBarStyle === 'dark' ? '#ffffff' : '#050507';
-  const statusBarBottomBorder =
-    statusBarStyle === 'dark'
-      ? '1px solid rgba(17, 17, 20, 0.08)'
-      : '1px solid rgba(255, 255, 255, 0.08)';
+  // In URL mode, 'auto' defaults to light browser chrome (#ffffff + dark ink) to match real iOS Safari/in-app browsers.
+  const useLightBrowserChrome = statusBarStyle !== 'light';
+  const statusBarInk = useLightBrowserChrome ? '#111114' : '#f8fafc';
+  const statusBarBg = useLightBrowserChrome ? '#ffffff' : '#14151a';
+  const browserBarHeight = showIframeStatusBar ? 42 : 0;
+  const chromeTopHeight = showIframeStatusBar
+    ? resolvedSafeAreaTop + browserBarHeight
+    : resolvedSafeAreaTop;
+  const browserPillBg = useLightBrowserChrome ? '#f1f2f5' : 'rgba(255, 255, 255, 0.12)';
+  const browserPillInk = useLightBrowserChrome ? '#111114' : '#f5f5f7';
+  const browserIconInk = useLightBrowserChrome ? '#5c5f68' : 'rgba(255, 255, 255, 0.72)';
+  const statusBarBottomBorder = useLightBrowserChrome
+    ? '1px solid rgba(17, 17, 20, 0.08)'
+    : '1px solid rgba(255, 255, 255, 0.10)';
+  const displayUrlHost = (() => {
+    if (source.type !== 'url') return '';
+    try {
+      return new URL(source.url).hostname.replace(/^www\./, '');
+    } catch {
+      return source.url.replace(/^https?:\/\//i, '').split('/')[0];
+    }
+  })();
   const showAuditBars = Boolean(auditOverlay?.bars);
   const showAuditFold = Boolean(auditOverlay?.foldRegion && isFoldableSurface && !isCoverSurface);
   const showAuditUdc = Boolean(
     auditOverlay?.innerCameraActive && isFoldableSurface && !isCoverSurface
   );
-  const auditTopH = resolvedSafeAreaTop > 0 ? resolvedSafeAreaTop : isFoldableSurface ? 44 : 59;
+  const auditTopH = chromeTopHeight > 0 ? chromeTopHeight : isFoldableSurface ? 44 : 59;
   const auditBottomH = 34;
 
   const showIframeKeyboard =
@@ -442,7 +457,7 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
             isolation: 'isolate',
             pointerEvents: iframeInteractive && !isOrbiting ? 'auto' : 'none',
             touchAction: iframeInteractive ? 'auto' : 'none',
-            backgroundColor: '#050507',
+            backgroundColor: showIframeStatusBar ? statusBarBg : '#050507',
             boxShadow: '0 0 0 1.5px #050507',
             filter: projection.blurPx > 0 ? `blur(${projection.blurPx}px)` : undefined,
             willChange: 'transform, opacity, filter',
@@ -454,16 +469,16 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
             style={{
               position: 'absolute',
-              top: resolvedSafeAreaTop > 0 ? `${resolvedSafeAreaTop}px` : '-1px',
+              top: chromeTopHeight > 0 ? `${chromeTopHeight}px` : '-1px',
               left: '-1px',
               width: 'calc(100% + 2px)',
               height:
-                resolvedSafeAreaTop > 0
-                  ? `calc(100% - ${resolvedSafeAreaTop}px + 1px)`
+                chromeTopHeight > 0
+                  ? `calc(100% - ${chromeTopHeight}px + 1px)`
                   : 'calc(100% + 2px)',
               border: 'none',
               display: 'block',
-              backgroundColor: 'transparent',
+              backgroundColor: showIframeStatusBar ? statusBarBg : 'transparent',
             }}
           />
 
@@ -474,73 +489,138 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
                 top: 0,
                 left: 0,
                 right: 0,
-                height: `${resolvedSafeAreaTop}px`,
+                height: `${chromeTopHeight}px`,
                 background: statusBarBg,
                 borderBottom: statusBarBottomBorder,
                 color: statusBarInk,
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding:
-                  projection.cutout === 'punch-right'
-                    ? '0 46px 0 26px'
-                    : isCompactIsland
-                    ? '0 34px 0 34px'
-                    : '0 27px 0 27px',
-                paddingTop: projection.cutout === 'island' || isCompactIsland ? '4px' : '0px',
+                flexDirection: 'column',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
-                fontSize: 16,
-                fontWeight: 600,
-                letterSpacing: '-0.02em',
                 pointerEvents: 'none',
               }}
             >
-              <span style={{ minWidth: 42, textAlign: 'center', lineHeight: 1 }}>9:41</span>
-              <span
+              {/* Status bar row */}
+              <div
                 style={{
-                  display: 'inline-flex',
+                  height: `${resolvedSafeAreaTop}px`,
+                  display: 'flex',
                   alignItems: 'center',
-                  gap: 6,
-                  lineHeight: 1,
+                  justifyContent: 'space-between',
+                  padding:
+                    projection.cutout === 'punch-right'
+                      ? '0 46px 0 26px'
+                      : isCompactIsland
+                      ? '0 34px 0 34px'
+                      : '0 27px 0 27px',
+                  paddingTop: projection.cutout === 'island' || isCompactIsland ? '4px' : '0px',
+                  fontSize: 16,
+                  fontWeight: 600,
+                  letterSpacing: '-0.02em',
+                  flexShrink: 0,
                 }}
               >
-                {/* 4-bar cellular signal */}
-                <svg width="18" height="12" viewBox="0 0 18 12" fill={statusBarInk} aria-hidden="true">
-                  <rect x="0" y="7.5" width="3.1" height="4.5" rx="1" />
-                  <rect x="4.8" y="5.2" width="3.1" height="6.8" rx="1" />
-                  <rect x="9.6" y="2.8" width="3.1" height="9.2" rx="1" />
-                  <rect x="14.4" y="0.5" width="3.1" height="11.5" rx="1" />
+                <span style={{ minWidth: 42, textAlign: 'center', lineHeight: 1 }}>9:41</span>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    lineHeight: 1,
+                  }}
+                >
+                  {/* 4-bar cellular signal */}
+                  <svg width="18" height="12" viewBox="0 0 18 12" fill={statusBarInk} aria-hidden="true">
+                    <rect x="0" y="7.5" width="3.1" height="4.5" rx="1" />
+                    <rect x="4.8" y="5.2" width="3.1" height="6.8" rx="1" />
+                    <rect x="9.6" y="2.8" width="3.1" height="9.2" rx="1" />
+                    <rect x="14.4" y="0.5" width="3.1" height="11.5" rx="1" />
+                  </svg>
+                  {/* Wi-Fi arcs */}
+                  <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke={statusBarInk} strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                    <path d="M1.3 4.2C5.1 0.8 10.9 0.8 14.7 4.2" />
+                    <path d="M3.8 6.9C6.2 4.7 9.8 4.7 12.2 6.9" />
+                    <circle cx="8" cy="10.2" r="1.3" fill={statusBarInk} stroke="none" />
+                  </svg>
+                  {/* Battery */}
+                  <svg width="27" height="13" viewBox="0 0 27 13" fill="none" aria-hidden="true">
+                    <rect
+                      x="0.75"
+                      y="1"
+                      width="22.5"
+                      height="11"
+                      rx="3.2"
+                      stroke={statusBarInk}
+                      strokeOpacity="0.45"
+                      strokeWidth="1.3"
+                    />
+                    <rect x="2.8" y="3" width="18.4" height="7" rx="1.8" fill={statusBarInk} />
+                    <rect
+                      x="24.5"
+                      y="4.4"
+                      width="1.8"
+                      height="4.2"
+                      rx="0.9"
+                      fill={statusBarInk}
+                      fillOpacity="0.45"
+                    />
+                  </svg>
+                </span>
+              </div>
+
+              {/* Compact iOS browser address bar */}
+              <div
+                style={{
+                  height: `${browserBarHeight}px`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '0 14px 4px',
+                  flexShrink: 0,
+                }}
+              >
+                {/* Leading Share icon */}
+                <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke={browserIconInk} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+                  <path d="M10 3v9.5" />
+                  <path d="M6.8 6.2 10 3l3.2 3.2" />
+                  <path d="M5.5 9.5H4.8A1.8 1.8 0 0 0 3 11.3v4.4a1.8 1.8 0 0 0 1.8 1.8h10.4a1.8 1.8 0 0 0 1.8-1.8v-4.4a1.8 1.8 0 0 0-1.8-1.8h-.7" />
                 </svg>
-                {/* Wi-Fi arcs */}
-                <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke={statusBarInk} strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-                  <path d="M1.3 4.2C5.1 0.8 10.9 0.8 14.7 4.2" />
-                  <path d="M3.8 6.9C6.2 4.7 9.8 4.7 12.2 6.9" />
-                  <circle cx="8" cy="10.2" r="1.3" fill={statusBarInk} stroke="none" />
+
+                {/* Center hostname pill */}
+                <div
+                  style={{
+                    flex: 1,
+                    height: 30,
+                    borderRadius: 999,
+                    background: browserPillBg,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '0 14px',
+                    minWidth: 0,
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: 500,
+                      color: browserPillInk,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      letterSpacing: '-0.01em',
+                    }}
+                  >
+                    {displayUrlHost}
+                  </span>
+                </div>
+
+                {/* Trailing More (•••) icon */}
+                <svg width="19" height="19" viewBox="0 0 20 20" fill={browserIconInk} aria-hidden="true" style={{ flexShrink: 0 }}>
+                  <circle cx="4.5" cy="10" r="1.45" />
+                  <circle cx="10" cy="10" r="1.45" />
+                  <circle cx="15.5" cy="10" r="1.45" />
                 </svg>
-                {/* Battery */}
-                <svg width="27" height="13" viewBox="0 0 27 13" fill="none" aria-hidden="true">
-                  <rect
-                    x="0.75"
-                    y="1"
-                    width="22.5"
-                    height="11"
-                    rx="3.2"
-                    stroke={statusBarInk}
-                    strokeOpacity="0.45"
-                    strokeWidth="1.3"
-                  />
-                  <rect x="2.8" y="3" width="18.4" height="7" rx="1.8" fill={statusBarInk} />
-                  <rect
-                    x="24.5"
-                    y="4.4"
-                    width="1.8"
-                    height="4.2"
-                    rx="0.9"
-                    fill={statusBarInk}
-                    fillOpacity="0.45"
-                  />
-                </svg>
-              </span>
+              </div>
             </div>
           )}
 
