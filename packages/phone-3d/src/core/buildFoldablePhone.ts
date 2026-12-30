@@ -382,11 +382,12 @@ export function buildFoldablePhone(
   const innerMargin = spec.screenInset;
   const innerTotalW = (W + g - innerMargin) * 2;
   const innerH = H - innerMargin * 2;
-  const segX = 112;
-  const segY = 36;
+  const segX = 64;
+  const segY = 1;
 
   const screenGeo = track(new THREE.PlaneGeometry(innerTotalW, innerH, segX, segY));
   const posAttr = screenGeo.attributes.position as THREE.BufferAttribute;
+  const normAttr = screenGeo.attributes.normal as THREE.BufferAttribute;
   const baseXs = new Float32Array(posAttr.count);
   const baseYs = new Float32Array(posAttr.count);
   for (let i = 0; i < posAttr.count; i++) {
@@ -479,29 +480,39 @@ export function buildFoldablePhone(
       const y = baseYs[i];
       let x = s;
       let z = zScreenOffset;
+      let nx = 0;
+      let nz = 1;
 
       if (phi > 0.001) {
         if (Math.abs(s) <= arcLen) {
           const u = s / arcLen;
           const theta = u * phi;
+          const sinT = Math.sin(theta);
+          const cosT = Math.cos(theta);
           const R = arcLen / Math.max(sinP, 0.001);
-          x = (R - zScreenOffset) * Math.sin(theta);
-          z = -R * (Math.cos(theta) - cosP) + zScreenOffset * Math.cos(theta);
+          x = (R - zScreenOffset) * sinT;
+          z = -R * (cosT - cosP) + zScreenOffset * cosT;
+          nx = -sinT;
+          nz = cosT;
         } else if (s < -arcLen) {
           const dx = s + effectiveGap;
           x = -effectiveGap + dx * cosP + zScreenOffset * sinP;
           z = -dx * sinP + zScreenOffset * cosP;
+          nx = sinP;
+          nz = cosP;
         } else {
           const dx = s - effectiveGap;
           x = effectiveGap + dx * cosP - zScreenOffset * sinP;
           z = dx * sinP + zScreenOffset * cosP;
+          nx = -sinP;
+          nz = cosP;
         }
       }
       posAttr.setXYZ(i, x, y, z);
+      normAttr.setXYZ(i, nx, 0, nz);
     }
     posAttr.needsUpdate = true;
-    screenGeo.computeVertexNormals();
-    screenGeo.computeBoundingSphere();
+    normAttr.needsUpdate = true;
 
     // Tuck center black bridge smoothly inside the hinge crease
     bridgeBacking.position.z =

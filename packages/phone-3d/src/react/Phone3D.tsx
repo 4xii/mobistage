@@ -173,6 +173,9 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
   onReadyRef.current = onReady;
 
   const isUrlMode = source.type === 'url';
+  const isUrlModeRef = useRef(isUrlMode);
+  isUrlModeRef.current = isUrlMode;
+  const lastProjKeyRef = useRef<string>('');
 
   useEffect(() => {
     const el = containerRef.current;
@@ -217,7 +220,21 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
       onInteraction: (ev) => onInteractionRef.current?.(ev),
       onOrbitStateChange: (orbiting) => setIsOrbiting(orbiting),
       onReady: () => onReadyRef.current?.(),
-      onScreenProject: (p) => setProjection(p),
+      onScreenProject: (p) => {
+        if (!isUrlModeRef.current) {
+          if (lastProjKeyRef.current !== '') {
+            lastProjKeyRef.current = '';
+            setProjection(null);
+          }
+          return;
+        }
+        const key = p.visible
+          ? `1|${p.surface}|${p.width}|${p.height}|${p.transform}|${p.opacity.toFixed(3)}|${p.blurPx}|${p.borderRadius}|${p.cutout}|${p.showCutout ? 1 : 0}|${p.reflection.toFixed(2)}`
+          : `0|${p.hiddenReason ?? ''}`;
+        if (key === lastProjKeyRef.current) return;
+        lastProjKeyRef.current = key;
+        setProjection(p);
+      },
     });
     engineRef.current = engine;
 

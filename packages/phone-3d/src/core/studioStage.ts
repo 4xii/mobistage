@@ -81,10 +81,12 @@ const FLOOR_FRAGMENT = /* glsl */ `
 `;
 
 const DOME_VERTEX = /* glsl */ `
+  varying vec2 vUv;
   varying vec3 vLocalDir;
   varying vec3 vWorldPos;
 
   void main() {
+    vUv = uv;
     vLocalDir = normalize(position);
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vWorldPos = wp.xyz;
@@ -93,66 +95,37 @@ const DOME_VERTEX = /* glsl */ `
 `;
 
 /**
- * 3D Cinema Soundstage / Cyclorama Dome with evenly distributed spherical reference dots
- * (cosine-compensated longitude rings -> zero pole bunching, true 3D depth perception on orbit).
+ * 3D Cinema Soundstage / Cyclorama Dome rendered from a pre-baked equirectangular
+ * cosine-compensated dot lattice texture (1 texture fetch vs ~60 trig/mod ops per pixel).
  */
 const DOME_FRAGMENT = /* glsl */ `
   precision highp float;
 
+  uniform sampler2D uDotMap;
   uniform vec3 uDotColor;
   uniform vec3 uHorizonColor;
   uniform float uDotOpacity;
   uniform float uHorizonOpacity;
   uniform float uFloorY;
 
+  varying vec2 vUv;
   varying vec3 vLocalDir;
   varying vec3 vWorldPos;
-
-  const float PI = 3.14159265359;
-  const float TWO_PI = 6.28318530718;
 
   void main() {
     // Clip cleanly below the studio floor plane with soft cove transition
     float aboveFloor = smoothstep(uFloorY - 0.35, uFloorY + 1.2, vWorldPos.y);
     if (aboveFloor <= 0.002) discard;
 
-    vec3 dir = normalize(vLocalDir);
-    float lat = asin(clamp(dir.y, -1.0, 1.0)); // -PI/2 .. PI/2
-    float lon = atan(dir.z, dir.x);             // -PI .. PI
-
-    // Fine cinema-soundstage spherical lattice (~5 degrees apart, crisp evenly distributed 3D points)
-    float bands = 36.0;
-    float dLatStep = PI / bands;
-    float bandIdx = floor(lat / dLatStep + 0.5);
-    float bandLat = clamp(bandIdx * dLatStep, -PI * 0.47, PI * 0.47);
-
-    // Cosine-compensated longitude count so dots stay visually uniform across the whole dome
-    float cosLat = max(0.16, cos(bandLat));
-    float ringDots = max(12.0, floor(72.0 * cosLat + 0.5));
-    float dLonStep = TWO_PI / ringDots;
-    float lonIdx = floor(lon / dLonStep + 0.5);
-    float dotLon = lonIdx * dLonStep;
-
-    // True angular arc distance to nearest dome dot
-    float dLat = lat - bandLat;
-    float dLon = lon - dotLon;
-    // Wrap seam at +/- PI
-    if (dLon > PI) dLon -= TWO_PI;
-    if (dLon < -PI) dLon += TWO_PI;
-    float angDist = length(vec2(dLon * cosLat, dLat));
-
-    bool isMajorDome = (mod(abs(bandIdx), 3.0) < 0.5) && (mod(abs(lonIdx), 3.0) < 0.5);
-    float dotRad = isMajorDome ? 0.0028 : 0.0019;
-    float aa = max(fwidth(angDist), 0.00065);
-    float dotMask = (1.0 - smoothstep(dotRad - aa, dotRad + aa, angDist)) * (isMajorDome ? 1.0 : 0.72);
-
-    // Fade gently near zenith so overhead dome feels airy
-    float elevFade = 1.0 - smoothstep(0.65, 0.96, abs(dir.y));
+    float dy = vLocalDir.y;
+    float elevFade = 1.0 - smoothstep(0.65, 0.96, abs(dy));
+    float dotMask = texture2D(uDotMap, vUv).r;
+    float dotAlpha = dotMask * elevFade * aboveFloor * uDotOpacity;
 
     // Soft studio infinity-cove horizon band right above the floor
-    float horizonBand = exp(-pow((dir.y + 0.06) / 0.14, 2.0)) * uHorizonOpacity;
+    float hDist = (dy + 0.06) / 0.14;
+    float horizonBand = exp(-hDist * hDist) * uHorizonOpacity;
 
-    float dotAlpha = dotMask * elevFade * aboveFloor * uDotOpacity;
     float finalAlpha = clamp(dotAlpha + horizonBand * aboveFloor, 0.0, 0.65);
     if (finalAlpha <= 0.002) discard;
 
@@ -161,12 +134,55 @@ const DOME_FRAGMENT = /* glsl */ `
   }
 `;
 
+function createBakedDomeDotTexture(): THREE.CanvasTexture {
+  const width = 2048;
+  const height = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, width, height);
+
+  const bands = 36;
+  const dLatStep = Math.PI / bands;
+  const pxPerRadY = height / Math.PI;
+
+  for (let b = -bands / 2 + 1; b <= bands / 2 - 1; b++) {
+    const bandLat = Math.max(-Math.PI * 0.47, Math.min(Math.PI * 0.47, b * dLatStep));
+    const cosLat = Math.max(0.16, Math.cos(bandLat));
+    const ringDots = Math.max(12, Math.round(72 * cosLat));
+    const cy = (0.5 - bandLat / Math.PI) * height;
+
+    for (let l = 0; l < ringDots; l++) {
+      const lonFrac = l / ringDots;
+      const cx = lonFrac * width;
+      const isMajor = Math.abs(b) % 3 === 0 && l % 3 === 0;
+      const radY = (isMajor ? 0.0036 : 0.0025) * pxPerRadY;
+      // Compensate horizontal radius for equirectangular projection cos(lat) stretch
+      const radX = radY / cosLat;
+      ctx.fillStyle = isMajor ? 'rgba(255,255,255,1.0)' : 'rgba(255,255,255,0.72)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, radX, radY, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
 export function createStudioStage(initialDark = false): StudioStageHandle {
   const group = new THREE.Group();
   group.name = 'studio-spatial-stage';
 
   // 1. 3D Floor Dot Matrix
-  const floorGeo = new THREE.CircleGeometry(15.5, 64);
+  const floorGeo = new THREE.CircleGeometry(15.5, 48);
   floorGeo.rotateX(-Math.PI / 2);
 
   const floorUniforms = {
@@ -190,8 +206,10 @@ export function createStudioStage(initialDark = false): StudioStageHandle {
   group.add(floorMesh);
 
   // 2. 3D Cinema Cyclorama Soundstage Dome (radius 21.0 > OrbitControls maxDistance 16.0)
-  const domeGeo = new THREE.SphereGeometry(21.0, 48, 32);
+  const domeDotTex = createBakedDomeDotTexture();
+  const domeGeo = new THREE.SphereGeometry(21.0, 24, 16);
   const domeUniforms = {
+    uDotMap: { value: domeDotTex },
     uDotColor: { value: new THREE.Color('#2a3140') },
     uHorizonColor: { value: new THREE.Color('#d6dbe4') },
     uDotOpacity: { value: 0.14 },
@@ -251,6 +269,7 @@ export function createStudioStage(initialDark = false): StudioStageHandle {
       floorMat.dispose();
       domeGeo.dispose();
       domeMat.dispose();
+      domeDotTex.dispose();
     },
   };
 }

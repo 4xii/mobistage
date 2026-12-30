@@ -125,30 +125,47 @@ const FRAGMENT_SHADER = /* glsl */ `
     return mix(coverCol, mainLeftCol, uHandoffMix);
   }
 
-  // High-quality 32-tap rotated golden-angle Vogel disk Liquid Glass Gaussian blur
+  // Smooth 16-tap unrolled rotated golden-angle Vogel disk Liquid Glass blur
+  // (single cos/sin per pixel + zero sqrt/exp in loop)
   vec3 sampleBlurredContent(vec2 uv, float blurNorm) {
     if (blurNorm <= 0.003) {
       return sampleRawSource(uv);
     }
 
     float radius = (blurNorm * blurNorm * 0.062 + blurNorm * 0.016);
-    vec2 aspectScale = vec2(1.0 / max(uAspect, 0.35), 1.0);
+    vec2 scale = vec2(radius / max(uAspect, 0.35), radius);
     float jitter = ign(gl_FragCoord.xy) * 6.2831853;
+    float cj = cos(jitter);
+    float sj = sin(jitter);
+    mat2 rot = mat2(cj, sj, -sj, cj);
 
-    vec3 acc = sampleRawSource(uv) * 0.10;
-    float weightSum = 0.10;
+    vec3 acc = sampleRawSource(uv) * 0.14;
+    float weightSum = 0.14;
 
-    const float GOLDEN_ANGLE = 2.39996323;
-    for (int i = 1; i <= 32; i++) {
-      float fi = float(i);
-      float r = sqrt(fi / 32.0);
-      float angle = fi * GOLDEN_ANGLE + jitter;
-      vec2 offset = vec2(cos(angle), sin(angle)) * (r * radius) * aspectScale;
-      vec2 sampleUv = clamp(uv + offset, vec2(0.002), vec2(0.998));
-      float w = exp(-1.85 * r * r);
-      acc += sampleRawSource(sampleUv) * w;
-      weightSum += w;
+    #define BLUR_TAP(OX, OY, W) { \
+      vec2 off = (rot * vec2(OX, OY)) * scale; \
+      acc += sampleRawSource(clamp(uv + off, vec2(0.002), vec2(0.998))) * (W); \
+      weightSum += (W); \
     }
+
+    BLUR_TAP(-0.1843,  0.1690, 0.8908)
+    BLUR_TAP( 0.0309, -0.3522, 0.7935)
+    BLUR_TAP( 0.2528,  0.3516, 0.7069)
+    BLUR_TAP(-0.4832, -0.1304, 0.6297)
+    BLUR_TAP( 0.5179, -0.2105, 0.5610)
+    BLUR_TAP(-0.2757,  0.5468, 0.4997)
+    BLUR_TAP(-0.1579, -0.6423, 0.4452)
+    BLUR_TAP( 0.5567,  0.4360, 0.3965)
+    BLUR_TAP(-0.7440,  0.0942, 0.3532)
+    BLUR_TAP( 0.6194, -0.4912, 0.3147)
+    BLUR_TAP(-0.2044,  0.7995, 0.2803)
+    BLUR_TAP(-0.3401, -0.7966, 0.2497)
+    BLUR_TAP( 0.7793,  0.4530, 0.2224)
+    BLUR_TAP(-0.9222,  0.1566, 0.1981)
+    BLUR_TAP( 0.6928, -0.6764, 0.1765)
+    BLUR_TAP(-0.1456,  0.9893, 0.1572)
+
+    #undef BLUR_TAP
 
     return acc / weightSum;
   }

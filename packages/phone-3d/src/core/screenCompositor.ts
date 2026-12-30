@@ -124,7 +124,7 @@ export class ScreenHudCompositor {
   }
 
   setAnisotropy(maxAniso: number) {
-    this.anisotropy = Math.min(16, Math.max(1, maxAniso));
+    this.anisotropy = Math.min(4, Math.max(1, maxAniso));
     this.texture.anisotropy = this.anisotropy;
     this.texture.needsUpdate = true;
   }

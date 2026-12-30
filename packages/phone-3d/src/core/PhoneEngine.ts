@@ -527,9 +527,8 @@ export function createPhoneEngine(
     antialias: true,
     alpha: true,
     powerPreference: 'high-performance',
-    preserveDrawingBuffer: true,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -665,6 +664,8 @@ export function createPhoneEngine(
 
   let deviceMaterials: DeviceMaterials | null = null;
   let builtDevice: BuiltDevice | null = null;
+  let cachedButtonMeshes: THREE.Object3D[] = [];
+  let cachedRect: DOMRect | null = null;
 
   const disposeMainTexture = () => {
     if (activeVideoEl) {
@@ -854,11 +855,22 @@ export function createPhoneEngine(
     needsRender = true;
   };
 
+  let lastHiddenReason: ScreenProjectionState['hiddenReason'] | null = null;
+  let lastEmitWasHidden = false;
+  let lastFloorY = Number.NaN;
+
+  const setFloorYIfChanged = (y: number) => {
+    if (Math.abs(y - lastFloorY) > 0.0005) {
+      lastFloorY = y;
+      studioStage.setFloorY(y);
+    }
+  };
+
   const updateShadowForState = () => {
     if (!spec.isFoldable) {
       shadowMesh.position.y = -(spec.height / 2) - 0.30;
       shadowMesh.scale.set(0.64, 0.80, 1);
-      studioStage.setFloorY(shadowMesh.position.y - 0.015);
+      setFloorYIfChanged(shadowMesh.position.y - 0.015);
       return;
     }
     const foldT = 1 - currentFold / 180;
@@ -877,7 +889,7 @@ export function createPhoneEngine(
       const sy = 0.86 * (1 - foldT) + 0.74 * foldT;
       shadowMesh.scale.set(sx, sy, 1);
     }
-    studioStage.setFloorY(shadowMesh.position.y - 0.015);
+    setFloorYIfChanged(shadowMesh.position.y - 0.015);
   };
 
   const rebuildDevice = (newModel: DeviceId, preserveFold = false, animateEntrance = false) => {
@@ -940,6 +952,7 @@ export function createPhoneEngine(
     }
 
     stageGroup.add(builtDevice.root);
+    cachedButtonMeshes = builtDevice.buttons.map((b) => b.mesh);
     updateShadowForState();
 
     if (animateEntrance) {
@@ -1326,8 +1339,15 @@ export function createPhoneEngine(
   let longPressTimer: ReturnType<typeof setTimeout> | null = null;
   let longPressFired = false;
 
+  const getCanvasRect = (): DOMRect => {
+    if (!cachedRect) {
+      cachedRect = renderer.domElement.getBoundingClientRect();
+    }
+    return cachedRect;
+  };
+
   const setPointerNdc = (clientX: number, clientY: number): boolean => {
-    const rect = renderer.domElement.getBoundingClientRect();
+    const rect = getCanvasRect();
     if (rect.width === 0 || rect.height === 0) return false;
     pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -1336,10 +1356,9 @@ export function createPhoneEngine(
   };
 
   const raycastHardwareButton = (clientX: number, clientY: number): HardwareButtonId | null => {
-    if (!options.hardwareInteractive || !builtDevice) return null;
+    if (!options.hardwareInteractive || !builtDevice || cachedButtonMeshes.length === 0) return null;
     if (!setPointerNdc(clientX, clientY)) return null;
-    const buttonMeshes = builtDevice.buttons.map((b) => b.mesh);
-    const hits = raycaster.intersectObjects(buttonMeshes, true);
+    const hits = raycaster.intersectObjects(cachedButtonMeshes, true);
     for (const hit of hits) {
       let cur: THREE.Object3D | null = hit.object;
       while (cur) {
@@ -1389,6 +1408,10 @@ export function createPhoneEngine(
       return;
     }
 
+    if (isOrbitDragging || pressedButton) {
+      return;
+    }
+
     const hitBtn = raycastHardwareButton(e.clientX, e.clientY);
     const hitZone = hitBtn ? null : raycastScreenZone(e.clientX, e.clientY);
     if (hitBtn !== hoveredButton || hitZone !== hoveredScreenZone) {
@@ -1406,7 +1429,7 @@ export function createPhoneEngine(
     }
 
     if (options.handTilt && !isOrbitDragging && !options.autoRotate && !hitBtn && !hitZone) {
-      const rect = renderer.domElement.getBoundingClientRect();
+      const rect = getCanvasRect();
       if (rect.width > 0 && rect.height > 0) {
         const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
@@ -1518,6 +1541,10 @@ export function createPhoneEngine(
     needsRender = true;
   };
 
+  const invalidateRect = () => {
+    cachedRect = null;
+  };
+  window.addEventListener('scroll', invalidateRect, { passive: true });
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerleave', onPointerLeave);
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
@@ -1545,6 +1572,7 @@ export function createPhoneEngine(
     applyCameraViewOffset();
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    cachedRect = null;
     needsRender = true;
   };
   resize();
@@ -1573,6 +1601,9 @@ export function createPhoneEngine(
         : 0;
 
     const emitHidden = (hiddenReason: ScreenProjectionState['hiddenReason']) => {
+      if (lastEmitWasHidden && lastHiddenReason === hiddenReason) return;
+      lastEmitWasHidden = true;
+      lastHiddenReason = hiddenReason;
       options.onScreenProject?.({
         visible: false,
         hiddenReason,
@@ -1644,6 +1675,8 @@ export function createPhoneEngine(
       return;
     }
 
+    lastEmitWasHidden = false;
+    lastHiddenReason = null;
     const opacity = Math.min(1, Math.max(0, (facing - 0.14) / 0.22)) * currentPowerLevel;
     const totalBlur = Math.max(currentFoldBlur, currentLockBlur);
     options.onScreenProject({
@@ -1670,6 +1703,7 @@ export function createPhoneEngine(
   let elapsed = 0;
   let frameCount = 0;
   let fpsTimer = 0;
+  let hudDynamicTimer = 0;
   let currentFps = 60;
   let didEmitInitialStats = false;
 
@@ -1769,7 +1803,9 @@ export function createPhoneEngine(
       builtDevice.poseRig.position.y = currentPoseOffsetY;
       targetFold = currentFold;
       updateShadowForState();
-      hudDirty = true;
+      if (options.auditOverlay.foldRegion) {
+        hudDirty = true;
+      }
       needsRender = true;
 
       if (u >= 1) {
@@ -1787,13 +1823,17 @@ export function createPhoneEngine(
         currentFold += (targetFold - currentFold) * Math.min(1, dt * 12.5);
         builtDevice?.setFoldAngle?.(currentFold);
         updateShadowForState();
-        hudDirty = true;
+        if (options.auditOverlay.foldRegion) {
+          hudDirty = true;
+        }
         needsRender = true;
       } else if (spec.isFoldable && currentFold !== targetFold) {
         currentFold = targetFold;
         builtDevice?.setFoldAngle?.(currentFold);
         updateShadowForState();
-        hudDirty = true;
+        if (options.auditOverlay.foldRegion) {
+          hudDirty = true;
+        }
         needsRender = true;
       }
 
@@ -1927,8 +1967,14 @@ export function createPhoneEngine(
       options.dynamicIsland !== 'idle' &&
       (!spec.isFoldable || currentFold > 20 || activePose === 'closed');
     if (isLiveActivityAnimating) {
-      hudDirty = true;
-      needsRender = true;
+      hudDynamicTimer += dt;
+      if (hudDynamicTimer >= 0.033) {
+        hudDynamicTimer = 0;
+        hudDirty = true;
+        needsRender = true;
+      }
+    } else {
+      hudDynamicTimer = 0;
     }
 
     // 8. Duo Optical Frosted-Glass Continuity Handoff:
@@ -2278,7 +2324,9 @@ export function createPhoneEngine(
         if (activePose === 'flat-landscape' || activePose === 'book' || activePose === 'closed') {
           manualScrubWristFollow = true;
         }
-        hudDirty = true;
+        if (options.auditOverlay.foldRegion) {
+          hudDirty = true;
+        }
         needsRender = true;
       }
 
@@ -2358,6 +2406,7 @@ export function createPhoneEngine(
     if (longPressTimer) clearTimeout(longPressTimer);
     cancelAnimationFrame(rafId);
     resizeObserver.disconnect();
+    window.removeEventListener('scroll', invalidateRect);
     renderer.domElement.removeEventListener('pointermove', onPointerMove);
     renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
     renderer.domElement.removeEventListener('pointerdown', onPointerDown);
