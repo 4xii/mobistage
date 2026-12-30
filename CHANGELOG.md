@@ -2,6 +2,15 @@
 
 All notable changes to `mobistage` and MobiStage Studio are documented in this file.
 
+## [0.2.2] - 2026-12-30
+
+### Changes
+- fix: address v0.2.1 live URL feedback (duo fallback, safe-area, aspect fit, unhashed chunks)
+- chore(seo): add Google Search Console verification meta tag
+- chore(seo): add seamless 180-deg unfolded iPhone Duo og-image banner
+- chore(seo): remove temporary og-image banner pending final curated render
+- chore(seo): replace og-image.png with real MobiStage iPhone Duo render
+
 ## [0.2.1] - 2026-12-30
 
 ### Changes
