@@ -472,10 +472,14 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
             clipPath: `inset(0 round ${projection.borderRadius})`,
             overflow: 'hidden',
             isolation: 'isolate',
-            pointerEvents: iframeInteractive && !isOrbiting ? 'auto' : 'none',
-            touchAction: iframeInteractive ? 'auto' : 'none',
+            pointerEvents:
+              iframeInteractive && !isOrbiting && previewMode !== 'switcher' ? 'auto' : 'none',
+            touchAction: iframeInteractive && previewMode !== 'switcher' ? 'auto' : 'none',
             backgroundColor: showIframeStatusBar ? statusBarBg : '#050507',
-            boxShadow: '0 0 0 1.5px #050507',
+            boxShadow:
+              previewMode === 'switcher'
+                ? '0 0 0 1px rgba(255, 255, 255, 0.18)'
+                : '0 0 0 1.5px #050507',
             filter: projection.blurPx > 0 ? `blur(${projection.blurPx}px)` : undefined,
             willChange: 'transform, opacity, filter',
           }}

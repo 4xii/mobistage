@@ -659,6 +659,10 @@ export function createPhoneEngine(
 
   let mainTexture: THREE.Texture = createPlaceholderTexture('#0b0c10');
   let coverTexture: THREE.Texture = createPlaceholderTexture('#0b0c10');
+  let switcherMainTexture: THREE.Texture | null = null;
+  let switcherCoverTexture: THREE.Texture | null = null;
+  let switcherMainKey = '';
+  let switcherCoverKey = '';
   const mainHudCompositor = new ScreenHudCompositor(1280, 1280, maxAnisotropy);
   const coverHudCompositor = new ScreenHudCompositor(960, 1396, maxAnisotropy);
 
@@ -666,6 +670,75 @@ export function createPhoneEngine(
   let builtDevice: BuiltDevice | null = null;
   let cachedButtonMeshes: THREE.Object3D[] = [];
   let cachedRect: DOMRect | null = null;
+
+  const disposeSwitcherTextures = () => {
+    if (switcherMainTexture) {
+      switcherMainTexture.dispose();
+      switcherMainTexture = null;
+      switcherMainKey = '';
+    }
+    if (switcherCoverTexture) {
+      switcherCoverTexture.dispose();
+      switcherCoverTexture = null;
+      switcherCoverKey = '';
+    }
+  };
+
+  /**
+   * Keeps the App Switcher foreground card realistic: in real iOS, the Home Screen is never
+   * a card inside App Switcher. When the current source is the built-in Home Screen, we keep
+   * the Home Screen as the blurred backdrop and display a built-in app preview ('showcase')
+   * as the foreground multitasking card.
+   */
+  const syncSwitcherCardTextures = () => {
+    if (!builtDevice) return;
+    const isMainHome = options.source.type === 'sample' && options.source.id === 'home';
+    const effectiveCoverSource = options.coverSource ?? options.source;
+    const isCoverHome =
+      spec.isFoldable &&
+      effectiveCoverSource.type === 'sample' &&
+      effectiveCoverSource.id === 'home';
+
+    if (isMainHome) {
+      const key = `${spec.id}|${activePose}|${options.layoutDirection}|${options.duoBarEdge}|main`;
+      if (key !== switcherMainKey || !switcherMainTexture) {
+        switcherMainTexture?.dispose();
+        const c = renderSampleScreenCanvas('showcase', spec, {
+          isCover: false,
+          pose: activePose,
+          layoutDirection: options.layoutDirection,
+          duoBarEdge: options.duoBarEdge,
+        });
+        switcherMainTexture = new THREE.CanvasTexture(c);
+        configureSharpTexture(switcherMainTexture, false);
+        switcherMainKey = key;
+      }
+      builtDevice.screenMaterial.uniforms.uSwitcherCardMap.value = switcherMainTexture;
+    } else {
+      builtDevice.screenMaterial.uniforms.uSwitcherCardMap.value = mainTexture;
+    }
+
+    if (builtDevice.coverScreenMaterial) {
+      if (isCoverHome) {
+        const key = `${spec.id}|${activePose}|${options.layoutDirection}|${options.duoBarEdge}|cover`;
+        if (key !== switcherCoverKey || !switcherCoverTexture) {
+          switcherCoverTexture?.dispose();
+          const c = renderSampleScreenCanvas('showcase', spec, {
+            isCover: true,
+            pose: activePose,
+            layoutDirection: options.layoutDirection,
+            duoBarEdge: options.duoBarEdge,
+          });
+          switcherCoverTexture = new THREE.CanvasTexture(c);
+          configureSharpTexture(switcherCoverTexture, false);
+          switcherCoverKey = key;
+        }
+        builtDevice.coverScreenMaterial.uniforms.uSwitcherCardMap.value = switcherCoverTexture;
+      } else {
+        builtDevice.coverScreenMaterial.uniforms.uSwitcherCardMap.value = coverTexture;
+      }
+    }
+  };
 
   const disposeMainTexture = () => {
     if (activeVideoEl) {
@@ -762,6 +835,7 @@ export function createPhoneEngine(
           }
         }
       }
+      syncSwitcherCardTextures();
       hudDirty = true;
       needsRender = true;
     };
@@ -1623,8 +1697,12 @@ export function createPhoneEngine(
       });
     };
 
-    // Hide live flat iframe during active fold bend or App Switcher card deck
-    if (switcherSpring.value > 0.08) {
+    // Hide live flat iframe during active fold bend (or App Switcher for non-URL modes).
+    // In URL mode, we keep the live iframe visible and project it straight onto the floating
+    // App Switcher card so the web preview never turns black!
+    const isUrlMode = options.source.type === 'url';
+    const swT = switcherSpring.value;
+    if (swT > 0.08 && !isUrlMode) {
       emitHidden('switcher');
       return;
     }
@@ -1650,6 +1728,46 @@ export function createPhoneEngine(
       return;
     }
 
+    const cssScale = 1 / 3;
+    const cssW = Math.round(quad.pixelWidth * cssScale);
+    const cssH = Math.round(quad.pixelHeight * cssScale);
+    // Match visual curvature of the 3D Apple squircle bezel (superellipse k=2.82 -> ~0.86 circular CSS radius)
+    let radius = Math.round(quad.cornerRadiusPx * cssScale * 0.86);
+
+    let projTl = quad.tl;
+    let projTr = quad.tr;
+    let projBr = quad.br;
+    let projBl = quad.bl;
+
+    if (isUrlMode && swT > 0.004) {
+      const aspect = quad.pixelWidth / Math.max(1, quad.pixelHeight);
+      const isWide = aspect >= 1.05;
+      const cardScale = isWide ? 0.665 : 0.695;
+      const activeScale = 1 + (cardScale - 1) * swT;
+      const fanDir = options.layoutDirection === 'rtl' ? 1 : -1;
+      const activeCenterX = 0.5 + fanDir * -0.015 * swT;
+      const activeCenterY = 0.5 + (0.465 - 0.5) * swT;
+      const half = 0.5 * activeScale;
+      const uL = activeCenterX - half;
+      const uR = activeCenterX + half;
+      const vB = activeCenterY - half;
+      const vT = activeCenterY + half;
+
+      const bilerp = (u: number, v: number) =>
+        new THREE.Vector3()
+          .lerpVectors(quad.bl, quad.br, u)
+          .lerp(new THREE.Vector3().lerpVectors(quad.tl, quad.tr, u), v);
+
+      projTl = bilerp(uL, vT);
+      projTr = bilerp(uR, vT);
+      projBr = bilerp(uR, vB);
+      projBl = bilerp(uL, vB);
+
+      const baseRadFrac = quad.cornerRadiusPx / Math.max(1, quad.pixelHeight);
+      const cardRadFrac = baseRadFrac + (0.048 - baseRadFrac) * swT;
+      radius = Math.round((cardRadFrac / activeScale) * cssH * 0.86);
+    }
+
     const toPx = (v: THREE.Vector3) => {
       const p = v.clone().project(camera);
       return {
@@ -1658,16 +1776,10 @@ export function createPhoneEngine(
       };
     };
 
-    const tl = toPx(quad.tl);
-    const tr = toPx(quad.tr);
-    const br = toPx(quad.br);
-    const bl = toPx(quad.bl);
-
-    const cssScale = 1 / 3;
-    const cssW = Math.round(quad.pixelWidth * cssScale);
-    const cssH = Math.round(quad.pixelHeight * cssScale);
-    // Match visual curvature of the 3D Apple squircle bezel (superellipse k=2.82 -> ~0.86 circular CSS radius)
-    const radius = Math.round(quad.cornerRadiusPx * cssScale * 0.86);
+    const tl = toPx(projTl);
+    const tr = toPx(projTr);
+    const br = toPx(projBr);
+    const bl = toPx(projBl);
 
     const matrix = computeMatrix3dFromQuad(cssW, cssH, tl, tr, br, bl);
     if (!matrix) {
@@ -2416,6 +2528,7 @@ export function createPhoneEngine(
     deviceMaterials?.dispose();
     disposeMainTexture();
     disposeCoverTexture();
+    disposeSwitcherTextures();
     mainHudCompositor.dispose();
     coverHudCompositor.dispose();
     shadowGeo.dispose();

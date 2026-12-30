@@ -4,6 +4,7 @@ export interface ScreenShaderUniforms {
   [uniform: string]: THREE.IUniform<unknown>;
   uContentMap: THREE.IUniform<THREE.Texture>;
   uMainContentMap: THREE.IUniform<THREE.Texture>;
+  uSwitcherCardMap: THREE.IUniform<THREE.Texture>;
   uHudMap: THREE.IUniform<THREE.Texture>;
   uTexelSize: THREE.IUniform<THREE.Vector2>;
   /** Physical width / height aspect ratio of the screen mesh */
@@ -59,6 +60,7 @@ const FRAGMENT_SHADER = /* glsl */ `
 
   uniform sampler2D uContentMap;
   uniform sampler2D uMainContentMap;
+  uniform sampler2D uSwitcherCardMap;
   uniform sampler2D uHudMap;
   uniform vec2 uTexelSize;
   uniform float uAspect;
@@ -238,7 +240,7 @@ const FRAGMENT_SHADER = /* glsl */ `
     float activeMask = 1.0 - smoothstep(-activeAA, activeAA, sdActive);
     if (activeMask > 0.001) {
       vec2 cardUv = clamp((uv - (activeCenter - activeHalf)) / (activeHalf * 2.0), 0.001, 0.999);
-      vec3 cardContent = texture2D(uContentMap, cardUv).rgb;
+      vec3 cardContent = texture2D(uSwitcherCardMap, cardUv).rgb;
       // Subtle 1px crisp glass highlight rim on active floating card
       float rim = smoothstep(-0.0055, -0.0008, sdActive) * (1.0 - smoothstep(-0.0008, 0.001, sdActive));
       cardContent += vec3(0.16) * rim * t;
@@ -370,6 +372,7 @@ export function createScreenShaderMaterial(options: {
   const uniforms: ScreenShaderUniforms = {
     uContentMap: { value: options.contentMap },
     uMainContentMap: { value: options.mainContentMap ?? options.contentMap },
+    uSwitcherCardMap: { value: options.contentMap },
     uHudMap: { value: options.hudMap },
     uTexelSize: {
       value: new THREE.Vector2(
