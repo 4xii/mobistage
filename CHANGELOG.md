@@ -2,6 +2,11 @@
 
 All notable changes to `mobistage` and MobiStage Studio are documented in this file.
 
+## [0.2.1] - 2026-12-30
+
+### Changes
+- chore(seo): add OG banner, SEO meta tags, sitemap, robots.txt, keywords & zh-CN README
+
 ## [0.2.0] - 2026-12-30
 
 ### Changes
