@@ -3,11 +3,12 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  base: process.env.VITE_BASE_URL || '/',
   plugins: [react()],
   resolve: {
     alias: {
       // Dev against live source for instant HMR while preserving clean package boundary
-      '@mobistage/3d': resolve(__dirname, '../../packages/phone-3d/src/index.ts'),
+      'mobistage': resolve(__dirname, '../../packages/phone-3d/src/index.ts'),
     },
   },
   server: {

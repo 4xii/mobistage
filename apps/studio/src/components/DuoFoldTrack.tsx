@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronUp } from 'lucide-react';
-import { DUO_POSE_LIST, type DuoPose } from '@mobistage/3d';
+import { DUO_POSE_LIST, type DuoPose } from 'mobistage';
 import type { StudioStrings } from '../i18n';
 import { PoseGlyph } from './Icons';
 

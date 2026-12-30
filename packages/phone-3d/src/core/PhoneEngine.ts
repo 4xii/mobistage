@@ -492,14 +492,14 @@ export function createPhoneEngine(
   const width0 = Math.max(container.clientWidth, 1);
   const height0 = Math.max(container.clientHeight, 1);
   const camera = new THREE.PerspectiveCamera(26, width0 / height0, 0.1, 100);
-  camera.position.set(0.42, 0.16, 7.05);
+  camera.position.set(0.58, 1.72, 10.2);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.068;
   controls.enablePan = false;
   controls.minDistance = 2.6;
-  controls.maxDistance = 13.0;
+  controls.maxDistance = 16.0;
   controls.maxPolarAngle = Math.PI * 0.92;
   controls.minPolarAngle = Math.PI * 0.08;
   controls.enabled = options.interactive;
@@ -899,9 +899,9 @@ export function createPhoneEngine(
   };
 
   const computeCameraGoal = (preset: CameraPreset): { pos: THREE.Vector3; target: THREE.Vector3 } => {
-    const target = new THREE.Vector3(0, -0.02, 0);
+    const target = new THREE.Vector3(0, -0.18, 0);
     const isMax = spec.id === 'iphone-18-pro-max' || spec.id === 'iphone-17-pro-max';
-    const baseDist = spec.isFoldable ? 7.15 : isMax ? 7.75 : 7.15;
+    const baseDist = spec.isFoldable ? 10.2 : isMax ? 10.8 : 10.2;
 
     if (spec.isFoldable && preset === 'hero') {
       const pSpec = getDuoPoseSpec(activePose);
@@ -913,18 +913,18 @@ export function createPhoneEngine(
 
     switch (preset) {
       case 'front':
-        return { pos: new THREE.Vector3(0, target.y, baseDist * 0.96), target };
+        return { pos: new THREE.Vector3(0, target.y + 0.1, baseDist * 0.85), target };
       case 'back':
-        return { pos: new THREE.Vector3(0.22, target.y + 0.12, -baseDist * 0.98), target };
+        return { pos: new THREE.Vector3(0.28, target.y + 0.9, -baseDist * 0.88), target };
       case 'side':
-        return { pos: new THREE.Vector3(baseDist * 0.85, target.y + 0.08, 0.72), target };
+        return { pos: new THREE.Vector3(baseDist * 0.78, target.y + 0.8, 0.9), target };
       case 'hinge':
-        return { pos: new THREE.Vector3(-2.4, target.y + 0.5, -4.7), target };
+        return { pos: new THREE.Vector3(-2.8, target.y + 1.0, -6.2), target };
       case 'quarter':
-        return { pos: new THREE.Vector3(1.95, target.y + 0.36, baseDist * 0.90), target };
+        return { pos: new THREE.Vector3(2.4, target.y + 1.5, baseDist * 0.90), target };
       case 'hero':
       default:
-        return { pos: new THREE.Vector3(0.45, target.y + 0.14, baseDist * 0.96), target };
+        return { pos: new THREE.Vector3(0.58, target.y + 1.9, baseDist), target };
     }
   };
 
@@ -1567,7 +1567,7 @@ export function createPhoneEngine(
     geometries: renderer.info.memory.geometries,
     textures: renderer.info.memory.textures,
     foldAngle: Math.round(currentFold),
-    zoom: Number((6.6 / camera.position.distanceTo(controls.target)).toFixed(2)),
+    zoom: Number((10.2 / camera.position.distanceTo(controls.target)).toFixed(2)),
     foldBlur: Number(currentFoldBlur.toFixed(2)),
     powerState,
     volume: Number(volume.toFixed(2)),

@@ -26,7 +26,7 @@ import {
   type ScreenFit,
   type ScreenPreviewMode,
   type StatusBarStyle,
-} from '@mobistage/3d';
+} from 'mobistage';
 import { LOCALE_OPTIONS, type LocaleId, type StudioStrings } from '../i18n';
 import {
   IconAppSwitcher,

@@ -21,7 +21,7 @@ import {
   type ScreenFit,
   type ScreenPreviewMode,
   type StatusBarStyle,
-} from '@mobistage/3d';
+} from 'mobistage';
 import { LOCALE_OPTIONS, STRINGS, type LocaleId } from './i18n';
 import { TopBar } from './components/TopBar';
 import { DuoFoldTrack } from './components/DuoFoldTrack';

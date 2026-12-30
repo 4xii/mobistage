@@ -10,7 +10,7 @@ import type {
   MediaSource,
   ScreenPreviewMode,
   StatusBarStyle,
-} from '@mobistage/3d';
+} from 'mobistage';
 import type { StudioStrings } from '../i18n';
 
 interface CodeExportModalProps {
@@ -46,7 +46,7 @@ export const CodeExportModal: React.FC<CodeExportModalProps> = ({
   strings,
   onClose,
 }) => {
-  const [tab, setTab] = useState<'react' | 'vanilla'>('react');
+  const [tab, setTab] = useState<'react' | 'vanilla' | 'prompt'>('react');
   const [copied, setCopied] = useState(false);
 
   const sourceLiteral =
@@ -61,7 +61,7 @@ export const CodeExportModal: React.FC<CodeExportModalProps> = ({
       : `{ type: 'color', value: '${source.value}' }`;
 
   const reactCode = `import { useRef } from 'react';
-import { Phone3D, type PhoneEngineHandle } from '@mobistage/3d';
+import { Phone3D, type PhoneEngineHandle } from 'mobistage';
 
 export function Preview() {
   const ref = useRef<PhoneEngineHandle>(null);
@@ -84,7 +84,7 @@ export function Preview() {
   );
 }`;
 
-  const vanillaCode = `import { createPhoneEngine } from '@mobistage/3d/core';
+  const vanillaCode = `import { createPhoneEngine } from 'mobistage/core';
 
 const container = document.getElementById('phone-viewport')!;
 const engine = createPhoneEngine(container, {
@@ -99,7 +99,26 @@ const engine = createPhoneEngine(container, {
   source: ${sourceLiteral},
 });`;
 
-  const code = tab === 'react' ? reactCode : vanillaCode;
+  const aiPrompt = `Install \`mobistage\` and \`three\`, then render this interactive 3D phone preview using \`<PhoneStage />\`.
+AI Context: https://4xii.github.io/mobistage/llms.txt (or node_modules/mobistage/llms.txt)
+
+Configuration:
+- model: "${model}"
+- finish: "${finish}"
+- lighting: "${lighting}"${isFoldable ? `\n- pose: "${pose}"\n- foldAngle: ${Math.round(foldAngle)}` : ''}
+- previewMode: "${previewMode}"
+- statusBarStyle: "${statusBarStyle}"
+- layoutDirection: "${layoutDirection}"
+- dynamicIsland: "${dynamicIsland}"
+- liveActivity: "${liveActivity}"
+- source: ${sourceLiteral}
+
+Requirements:
+- Place \`<PhoneStage />\` inside a container with an explicit height (e.g. 640px).
+- Keep \`interactive\` and \`showStage\` enabled so users can orbit and see the pedestal ring.
+- Add a Reset View button wired to \`ref.current?.resetCamera()\`.${isFoldable ? '\n- Add a Fold / Unfold button wired to `ref.current?.playFoldDemo()`.' : ''}`;
+
+  const code = tab === 'react' ? reactCode : tab === 'vanilla' ? vanillaCode : aiPrompt;
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(code);
@@ -118,7 +137,7 @@ const engine = createPhoneEngine(container, {
         </div>
         <div className="modal-body">
           <div className="modal-actions-row">
-            <div className="segmented" style={{ width: 200 }}>
+            <div className="segmented" style={{ width: 280 }}>
               <button
                 type="button"
                 className={`seg-option ${tab === 'react' ? 'active' : ''}`}
@@ -132,6 +151,13 @@ const engine = createPhoneEngine(container, {
                 onClick={() => setTab('vanilla')}
               >
                 Vanilla TS
+              </button>
+              <button
+                type="button"
+                className={`seg-option ${tab === 'prompt' ? 'active' : ''}`}
+                onClick={() => setTab('prompt')}
+              >
+                AI Prompt
               </button>
             </div>
             <button type="button" className="btn-solid" onClick={handleCopy}>

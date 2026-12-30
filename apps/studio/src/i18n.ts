@@ -1,4 +1,4 @@
-import type { LayoutDirection } from '@mobistage/3d';
+import type { LayoutDirection } from 'mobistage';
 
 export type LocaleId = 'zh-CN' | 'en' | 'ar';
 

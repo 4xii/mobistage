@@ -189,8 +189,8 @@ export function createStudioStage(initialDark = false): StudioStageHandle {
   floorMesh.renderOrder = -2;
   group.add(floorMesh);
 
-  // 2. 3D Cinema Cyclorama Soundstage Dome (radius 17.5 > OrbitControls maxDistance 13.0)
-  const domeGeo = new THREE.SphereGeometry(17.5, 48, 32);
+  // 2. 3D Cinema Cyclorama Soundstage Dome (radius 21.0 > OrbitControls maxDistance 16.0)
+  const domeGeo = new THREE.SphereGeometry(21.0, 48, 32);
   const domeUniforms = {
     uDotColor: { value: new THREE.Color('#2a3140') },
     uHorizonColor: { value: new THREE.Color('#d6dbe4') },

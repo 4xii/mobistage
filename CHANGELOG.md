@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to `mobistage` and MobiStage Studio are documented in this file.
+
+## [0.1.0] - 2026-12-30
+
+### Added
+- Standalone `mobistage` library with React (`<Phone3D />`, `<PhoneStage />`) and framework-agnostic (`mobistage/core`) entrypoints.
+- 3D hardware models: `iPhone Duo`, `iPhone 18 Pro`, `iPhone 18 Pro Max`, `iPhone Air`, `iPhone 17 Pro`, `iPhone 17 Pro Max`, and `iPhone 16`.
+- Interactive iPhone Duo hinge bending (`0° → 180°`), 6 official Apple HIG poses, optical fold blur, and dual inner/outer display rendering.
+- Projective `matrix3d` live web URL iframe overlay with hardware cutout chrome.
+- Decoupled Studio workbench (`apps/studio`) with snapshot export and code snippet export.
+- AI coding prompt library (`docs/AI_PROMPTS.md`) and `llms.txt` context file.
+- Automated GitHub Actions CI, GitHub Pages playground deployment, and npm release workflow with provenance.
+
+### Changed
+- Pulled back default camera distances across hero views and iPhone Duo poses so the 3D studio floor pedestal ring is comfortably framed on load.

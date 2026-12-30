@@ -1,5 +1,5 @@
 import React from 'react';
-import type { DuoPose } from '@mobistage/3d';
+import type { DuoPose } from 'mobistage';
 
 interface IconProps {
   size?: number;

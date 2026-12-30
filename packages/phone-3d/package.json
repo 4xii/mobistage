@@ -1,7 +1,31 @@
 {
-  "name": "@mobistage/3d",
+  "name": "mobistage",
   "version": "0.1.0",
   "description": "Standalone, framework-agnostic & React 3D iPhone and foldable iPhone Duo preview component.",
+  "license": "MIT",
+  "author": "4xi",
+  "homepage": "https://4xii.github.io/mobistage/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/4xii/mobistage.git",
+    "directory": "packages/phone-3d"
+  },
+  "bugs": {
+    "url": "https://github.com/4xii/mobistage/issues"
+  },
+  "keywords": [
+    "iphone",
+    "iphone-duo",
+    "foldable",
+    "3d",
+    "threejs",
+    "mockup",
+    "react",
+    "preview",
+    "device-frame",
+    "webgl",
+    "mobistage"
+  ],
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.cjs",
@@ -21,11 +45,18 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "llms.txt",
+    "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prepublishOnly": "npm run typecheck && npm run build"
   },
   "dependencies": {
     "three": "^0.172.0"

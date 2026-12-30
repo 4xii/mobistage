@@ -14,12 +14,12 @@ importers:
 
   apps/studio:
     dependencies:
-      '@mobistage/3d':
-        specifier: workspace:*
-        version: link:../../packages/phone-3d
       lucide-react:
         specifier: ^0.469.0
         version: 0.469.0(react@19.3.1)
+      mobistage:
+        specifier: workspace:*
+        version: link:../../packages/phone-3d
       react:
         specifier: ^19.0.0
         version: 19.3.1
