@@ -26,36 +26,62 @@ import { LOCALE_OPTIONS, STRINGS, type LocaleId } from './i18n';
 import { TopBar } from './components/TopBar';
 import { DuoFoldTrack } from './components/DuoFoldTrack';
 import { CodeExportModal } from './components/CodeExportModal';
+import { buildShareUrl, parseShareParams } from './shareState';
 
 export const App: React.FC = () => {
   const phoneRef = useRef<PhoneEngineHandle | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
+  const sharedInitRef = useRef(
+    typeof window !== 'undefined' ? parseShareParams(window.location.search) : {}
+  );
+  const initialShared = sharedInitRef.current;
+  const pendingCameraRestoreRef = useRef(initialShared.camera);
 
-  const [locale, setLocale] = useState<LocaleId>('zh-CN');
-  const [layoutDirection, setLayoutDirection] = useState<LayoutDirection>('ltr');
+  const initialModel: DeviceId = initialShared.model ?? 'iphone-duo';
+  const initialSpec = getDeviceSpec(initialModel);
+  const initialPose: DuoPose = initialShared.pose ?? 'book';
+  const initialFoldAngle: number =
+    initialShared.foldAngle ?? getDuoPoseSpec(initialPose).foldAngle;
+
+  const [locale, setLocale] = useState<LocaleId>(initialShared.locale ?? 'zh-CN');
+  const [layoutDirection, setLayoutDirection] = useState<LayoutDirection>(
+    initialShared.layoutDirection ??
+      LOCALE_OPTIONS.find((o) => o.id === (initialShared.locale ?? 'zh-CN'))?.defaultDir ??
+      'ltr'
+  );
   const strings = STRINGS[locale];
 
-  const [model, setModel] = useState<DeviceId>('iphone-duo');
+  const [model, setModel] = useState<DeviceId>(initialModel);
   const spec = getDeviceSpec(model);
 
-  const [finishId, setFinishId] = useState<string>(spec.defaultFinishId);
-  const [source, setSource] = useState<MediaSource>({ type: 'sample', id: 'home' });
+  const [finishId, setFinishId] = useState<string>(
+    initialShared.finish ?? initialSpec.defaultFinishId
+  );
+  const [source, setSource] = useState<MediaSource>(
+    initialShared.source ?? { type: 'sample', id: 'home' }
+  );
   const [coverSource, setCoverSource] = useState<MediaSource | undefined>(undefined);
-  const [screenFit, setScreenFit] = useState<ScreenFit>('cover');
+  const [screenFit, setScreenFit] = useState<ScreenFit>(initialShared.screenFit ?? 'cover');
 
-  const [backdrop, setBackdrop] = useState<NonNullable<PhoneStageProps['backdrop']>>('light');
+  const [backdrop, setBackdrop] = useState<NonNullable<PhoneStageProps['backdrop']>>(
+    initialShared.backdrop ?? 'light'
+  );
   const lighting: LightingPreset = backdrop === 'dark' ? 'dark' : 'studio';
   const [showShadow, setShowShadow] = useState<boolean>(true);
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('hero');
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>(
+    initialShared.cameraPreset ?? 'hero'
+  );
 
-  const [pose, setPose] = useState<DuoPose>('book');
-  const [foldAngle, setFoldAngle] = useState<number>(getDuoPoseSpec('book').foldAngle);
+  const [pose, setPose] = useState<DuoPose>(initialPose);
+  const [foldAngle, setFoldAngle] = useState<number>(initialFoldAngle);
   const [duoBarEdge, setDuoBarEdge] = useState<DuoBarEdge>('trailing');
   const [foldBlurEnabled, setFoldBlurEnabled] = useState<boolean>(true);
 
   const [powerState, setPowerState] = useState<PowerState>('on');
   const [previewMode, setPreviewMode] = useState<ScreenPreviewMode>('app');
-  const [statusBarStyle, setStatusBarStyle] = useState<StatusBarStyle>('auto');
+  const [statusBarStyle, setStatusBarStyle] = useState<StatusBarStyle>(
+    initialShared.statusBarStyle ?? 'auto'
+  );
   const [dynamicIsland, setDynamicIsland] = useState<DynamicIslandMode>('idle');
   const [liveActivity, setLiveActivity] = useState<LiveActivityType>('music');
   const [auditOverlay, setAuditOverlay] = useState<AuditOverlayOptions>({
@@ -64,7 +90,9 @@ export const App: React.FC = () => {
     innerCameraActive: false,
   });
 
-  const [iframeInteractive, setIframeInteractive] = useState<boolean>(false);
+  const [iframeInteractive, setIframeInteractive] = useState<boolean>(
+    initialShared.source?.type === 'url'
+  );
   const [codeModalOpen, setCodeModalOpen] = useState<boolean>(false);
   const [openPopoverSide, setOpenPopoverSide] = useState<'start' | 'end' | null>(null);
   const [stageDragOver, setStageDragOver] = useState<boolean>(false);
@@ -203,6 +231,49 @@ export const App: React.FC = () => {
     showToast(strings.toastSnapshot);
   };
 
+  const handleShare = async () => {
+    const camera = phoneRef.current?.getCameraState();
+    const shareUrl = buildShareUrl({
+      model,
+      finish: finishId,
+      source,
+      screenFit,
+      backdrop,
+      cameraPreset,
+      camera,
+      isFoldable: spec.isFoldable,
+      pose,
+      foldAngle,
+      statusBarStyle,
+      layoutDirection,
+      locale,
+    });
+
+    try {
+      window.history.replaceState(null, '', shareUrl);
+    } catch {
+      // Ignore if running in restricted context
+    }
+
+    const isLocalMedia = source.type === 'image' || source.type === 'video';
+    const message = isLocalMedia
+      ? strings.toastShareLocalMedia
+      : strings.toastShareCopied;
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast(message);
+    } catch {
+      const input = document.createElement('input');
+      input.value = shareUrl;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+      showToast(message);
+    }
+  };
+
   const activeAppTitle =
     source.type === 'image' || source.type === 'video'
       ? (source.label || strings.appPreviewTitle).replace(/\.[^.]+$/, '')
@@ -298,6 +369,7 @@ export const App: React.FC = () => {
         onChangeBackdrop={setBackdrop}
         onToggleShadow={() => setShowShadow((v) => !v)}
         onSnapshot={handleSnapshot}
+        onShare={handleShare}
         onOpenCode={() => setCodeModalOpen(true)}
         strings={strings}
       />
@@ -356,6 +428,15 @@ export const App: React.FC = () => {
           interactive
           hardwareInteractive
           iframeInteractive={iframeInteractive}
+          iframeSafeAreaTop
+          statusBarOverlay
+          onReady={() => {
+            if (pendingCameraRestoreRef.current) {
+              const cam = pendingCameraRestoreRef.current;
+              pendingCameraRestoreRef.current = undefined;
+              phoneRef.current?.setCameraState(cam, true);
+            }
+          }}
           onInteraction={handleInteraction}
           footer={
             spec.isFoldable ? (

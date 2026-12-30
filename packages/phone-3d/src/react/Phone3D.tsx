@@ -161,6 +161,7 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<PhoneEngineHandle | null>(null);
+  const isFirstCameraPresetRef = useRef(true);
   const [projection, setProjection] = useState<ScreenProjectionState | null>(null);
   const [isOrbiting, setIsOrbiting] = useState<boolean>(false);
 
@@ -300,6 +301,10 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
   ]);
 
   useEffect(() => {
+    if (isFirstCameraPresetRef.current) {
+      isFirstCameraPresetRef.current = false;
+      return;
+    }
     engineRef.current?.setCameraPreset(cameraPreset, false);
   }, [cameraPreset]);
 
@@ -319,6 +324,12 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
       setDynamicIsland: (mode, act) => engineRef.current?.setDynamicIsland(mode, act),
       setPreviewMode: (mode) => engineRef.current?.setPreviewMode(mode),
       resetCamera: () => engineRef.current?.resetCamera(),
+      getCameraState: () =>
+        engineRef.current?.getCameraState() ?? {
+          position: [0.58, 1.72, 10.2],
+          target: [0, -0.18, 0],
+        },
+      setCameraState: (state, instant) => engineRef.current?.setCameraState(state, instant),
       captureSnapshot: (opts) =>
         engineRef.current?.captureSnapshot(opts) ?? Promise.resolve(''),
       getStats: () =>
@@ -340,6 +351,8 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
   );
 
   const isCompactIsland = projection?.cutout === 'island-compact';
+  const isFoldableSurface = model === 'iphone-duo';
+  const isCoverSurface = projection?.surface === 'cover';
   const resolvedSafeAreaTop =
     typeof iframeSafeAreaTop === 'number'
       ? Math.max(0, iframeSafeAreaTop)
@@ -348,9 +361,46 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
       : 0;
   const showIframeStatusBar =
     statusBarOverlay && resolvedSafeAreaTop > 0 && statusBarStyle !== 'hidden';
-  const statusBarInk = statusBarStyle === 'dark' ? '#0f172a' : '#f8fafc';
+  const statusBarInk = statusBarStyle === 'dark' ? '#111114' : '#f8fafc';
   const statusBarBg =
-    statusBarStyle === 'dark' ? 'rgba(255, 255, 255, 0.96)' : 'rgba(5, 5, 7, 0.96)';
+    statusBarStyle === 'dark' ? '#ffffff' : '#050507';
+  const statusBarBottomBorder =
+    statusBarStyle === 'dark'
+      ? '1px solid rgba(17, 17, 20, 0.08)'
+      : '1px solid rgba(255, 255, 255, 0.08)';
+  const showAuditBars = Boolean(auditOverlay?.bars);
+  const showAuditFold = Boolean(auditOverlay?.foldRegion && isFoldableSurface && !isCoverSurface);
+  const showAuditUdc = Boolean(
+    auditOverlay?.innerCameraActive && isFoldableSurface && !isCoverSurface
+  );
+  const auditTopH = resolvedSafeAreaTop > 0 ? resolvedSafeAreaTop : isFoldableSurface ? 44 : 59;
+  const auditBottomH = 34;
+
+  const showIframeKeyboard =
+    isUrlMode && previewMode === 'keyboard' && powerState === 'on';
+  const isWideProjection = Boolean(
+    projection && projection.width > projection.height * 1.05
+  );
+  const isArKeyboard = locale.startsWith('ar') || layoutDirection === 'rtl';
+  const keyboardSuggestions = isArKeyboard
+    ? ['مرحباً', 'شكراً', 'تمام']
+    : locale.startsWith('zh')
+    ? ['好的', '确认', '没问题']
+    : ['The', 'Thanks', 'Looks good'];
+  const keyboardRows = isArKeyboard
+    ? [
+        ['ض', 'ص', 'ث', 'ق', 'ف', 'غ', 'ع', 'ه', 'خ', 'ح'],
+        ['ش', 'س', 'ي', 'ب', 'ل', 'ا', 'ت', 'ن', 'م', 'ك'],
+        ['ئ', 'ء', 'ؤ', 'ر', 'لا', 'ى', 'ة', 'و', 'ز'],
+      ]
+    : [
+        ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+        ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+        ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
+      ];
+  const kbNumLabel = isArKeyboard ? '١٢٣' : '123';
+  const kbSpaceLabel = isArKeyboard ? 'مسافة' : locale.startsWith('zh') ? '空格' : 'space';
+  const kbReturnLabel = isArKeyboard ? 'تم' : locale.startsWith('zh') ? '完成' : 'done';
 
   return (
     <div
@@ -426,43 +476,212 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
                 right: 0,
                 height: `${resolvedSafeAreaTop}px`,
                 background: statusBarBg,
+                borderBottom: statusBarBottomBorder,
                 color: statusBarInk,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '0 24px',
+                padding:
+                  projection.cutout === 'punch-right'
+                    ? '0 46px 0 26px'
+                    : isCompactIsland
+                    ? '0 34px 0 34px'
+                    : '0 27px 0 27px',
+                paddingTop: projection.cutout === 'island' || isCompactIsland ? '4px' : '0px',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
-                fontSize: 15,
+                fontSize: 16,
                 fontWeight: 600,
-                letterSpacing: '-0.01em',
+                letterSpacing: '-0.02em',
                 pointerEvents: 'none',
               }}
             >
-              <span>9:41</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <span style={{ fontSize: 11, letterSpacing: '0.02em' }}>5G</span>
-                <span
-                  style={{
-                    width: 22,
-                    height: 11,
-                    borderRadius: 3,
-                    border: `1.5px solid ${statusBarInk}`,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: 1.5,
-                    opacity: 0.9,
-                  }}
-                >
-                  <span
+              <span style={{ minWidth: 42, textAlign: 'center', lineHeight: 1 }}>9:41</span>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  lineHeight: 1,
+                }}
+              >
+                {/* 4-bar cellular signal */}
+                <svg width="18" height="12" viewBox="0 0 18 12" fill={statusBarInk} aria-hidden="true">
+                  <rect x="0" y="7.5" width="3.1" height="4.5" rx="1" />
+                  <rect x="4.8" y="5.2" width="3.1" height="6.8" rx="1" />
+                  <rect x="9.6" y="2.8" width="3.1" height="9.2" rx="1" />
+                  <rect x="14.4" y="0.5" width="3.1" height="11.5" rx="1" />
+                </svg>
+                {/* Wi-Fi arcs */}
+                <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke={statusBarInk} strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                  <path d="M1.3 4.2C5.1 0.8 10.9 0.8 14.7 4.2" />
+                  <path d="M3.8 6.9C6.2 4.7 9.8 4.7 12.2 6.9" />
+                  <circle cx="8" cy="10.2" r="1.3" fill={statusBarInk} stroke="none" />
+                </svg>
+                {/* Battery */}
+                <svg width="27" height="13" viewBox="0 0 27 13" fill="none" aria-hidden="true">
+                  <rect
+                    x="0.75"
+                    y="1"
+                    width="22.5"
+                    height="11"
+                    rx="3.2"
+                    stroke={statusBarInk}
+                    strokeOpacity="0.45"
+                    strokeWidth="1.3"
+                  />
+                  <rect x="2.8" y="3" width="18.4" height="7" rx="1.8" fill={statusBarInk} />
+                  <rect
+                    x="24.5"
+                    y="4.4"
+                    width="1.8"
+                    height="4.2"
+                    rx="0.9"
+                    fill={statusBarInk}
+                    fillOpacity="0.45"
+                  />
+                </svg>
+              </span>
+            </div>
+          )}
+
+          {(showAuditBars || showAuditFold || showAuditUdc) && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                pointerEvents: 'none',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
+              }}
+            >
+              {showAuditBars && (
+                <>
+                  <div
                     style={{
-                      width: '100%',
-                      height: '100%',
-                      borderRadius: 1.2,
-                      background: statusBarInk,
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: `${auditTopH}px`,
+                      background: 'rgba(0, 113, 227, 0.16)',
+                      borderBottom: '1.5px dashed rgba(0, 113, 227, 0.85)',
                     }}
                   />
-                </span>
-              </span>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      height: `${auditBottomH}px`,
+                      background: 'rgba(0, 113, 227, 0.16)',
+                      borderTop: '1.5px dashed rgba(0, 113, 227, 0.85)',
+                    }}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: `${auditTopH + 10}px`,
+                      left: 14,
+                      padding: '3px 9px',
+                      borderRadius: 999,
+                      background: 'rgba(12, 14, 18, 0.84)',
+                      border: '1px solid #0071e3',
+                      color: '#fff',
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      letterSpacing: '0.01em',
+                    }}
+                  >
+                    {`Safe Area · ${layoutDirection.toUpperCase()} · ${Math.round(projection.width)}×${Math.round(projection.height)} pt`}
+                  </div>
+                </>
+              )}
+
+              {showAuditFold && (
+                <>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      width: 22,
+                      background: 'rgba(255, 159, 10, 0.16)',
+                      borderLeft: '1.5px dashed rgba(255, 159, 10, 0.85)',
+                      borderRight: '1.5px dashed rgba(255, 159, 10, 0.85)',
+                    }}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: `${auditTopH + 10}px`,
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      padding: '3px 9px',
+                      borderRadius: 999,
+                      background: 'rgba(12, 14, 18, 0.84)',
+                      border: '1px solid #ff9f0a',
+                      color: '#fff',
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {`.division · ${Math.round(foldAngle ?? 180)}°`}
+                  </div>
+                </>
+              )}
+
+              {showAuditUdc && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 18,
+                    left: '60.5%',
+                    transform: 'translateX(-50%)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: '50%',
+                      border: '1.5px dashed rgba(48, 209, 88, 0.85)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      background: 'rgba(4, 4, 6, 0.55)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 12,
+                        height: 12,
+                        borderRadius: '50%',
+                        background:
+                          'radial-gradient(circle at 35% 35%, #3658a6 0%, #0b1020 55%, #040406 100%)',
+                      }}
+                    />
+                  </div>
+                  <span
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: 999,
+                      background: 'rgba(12, 14, 18, 0.84)',
+                      border: '1px solid #30d158',
+                      color: '#fff',
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    UDC Camera
+                  </span>
+                </div>
+              )}
             </div>
           )}
 
@@ -534,6 +753,192 @@ export const Phone3D = forwardRef<PhoneEngineHandle, Phone3DProps>(function Phon
                 />
               </div>
             )}
+
+            <div
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: isWideProjection ? '42%' : '34.5%',
+                background: 'linear-gradient(180deg, rgba(222, 225, 232, 0.96) 0%, rgba(204, 208, 218, 0.98) 100%)',
+                backdropFilter: 'blur(20px)',
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                borderTop: '1px solid rgba(255, 255, 255, 0.72)',
+                display: 'flex',
+                flexDirection: 'column',
+                padding: isWideProjection ? '0 24px 20px' : '0 5px 22px',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
+                pointerEvents: 'none',
+                transform: showIframeKeyboard ? 'translateY(0)' : 'translateY(105%)',
+                opacity: showIframeKeyboard ? 1 : 0,
+                transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
+              }}
+              aria-hidden={!showIframeKeyboard}
+            >
+              {/* Predictive suggestion strip */}
+              <div
+                style={{
+                  height: 36,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  alignItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                {keyboardSuggestions.map((word, idx) => (
+                  <span
+                    key={word}
+                    style={{
+                      textAlign: 'center',
+                      fontSize: 14,
+                      color: 'rgba(17, 17, 20, 0.86)',
+                      borderLeft: idx > 0 ? '1px solid rgba(17, 17, 20, 0.12)' : 'none',
+                      lineHeight: '18px',
+                    }}
+                  >
+                    {word}
+                  </span>
+                ))}
+              </div>
+
+              {/* Key rows */}
+              <div
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: isWideProjection ? 7 : 9,
+                  paddingTop: 4,
+                  direction: 'ltr',
+                }}
+              >
+                {keyboardRows.map((row, rIdx) => (
+                  <div
+                    key={rIdx}
+                    style={{
+                      flex: 1,
+                      display: 'flex',
+                      alignItems: 'stretch',
+                      justifyContent: 'center',
+                      gap: isWideProjection ? 6 : 5,
+                      padding: rIdx === 1 ? '0 16px' : 0,
+                    }}
+                  >
+                    {rIdx === 2 && (
+                      <div
+                        style={{
+                          minWidth: 38,
+                          flex: 1.2,
+                          borderRadius: 6,
+                          background: 'rgba(174, 179, 190, 0.92)',
+                          boxShadow: '0 1px 1.5px rgba(0,0,0,0.16)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          fontSize: 15,
+                          color: '#111114',
+                        }}
+                      >
+                        ⇧
+                      </div>
+                    )}
+                    {row.map((ch) => (
+                      <div
+                        key={ch}
+                        style={{
+                          flex: 1,
+                          maxWidth: rIdx === 2 ? undefined : '10%',
+                          borderRadius: 6,
+                          background: 'rgba(255, 255, 255, 0.96)',
+                          boxShadow: '0 1px 1.5px rgba(0,0,0,0.16)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          fontSize: 18,
+                          color: '#111114',
+                        }}
+                      >
+                        {ch}
+                      </div>
+                    ))}
+                    {rIdx === 2 && (
+                      <div
+                        style={{
+                          minWidth: 38,
+                          flex: 1.2,
+                          borderRadius: 6,
+                          background: 'rgba(174, 179, 190, 0.92)',
+                          boxShadow: '0 1px 1.5px rgba(0,0,0,0.16)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          fontSize: 15,
+                          color: '#111114',
+                        }}
+                      >
+                        ⌫
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {/* Bottom row: 123 / Space / Return (mirrored for RTL) */}
+                <div
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    alignItems: 'stretch',
+                    gap: isWideProjection ? 6 : 5,
+                    flexDirection: isArKeyboard ? 'row-reverse' : 'row',
+                  }}
+                >
+                  <div
+                    style={{
+                      flex: 1.2,
+                      borderRadius: 6,
+                      background: 'rgba(174, 179, 190, 0.92)',
+                      boxShadow: '0 1px 1.5px rgba(0,0,0,0.16)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      fontSize: 14,
+                      fontWeight: 500,
+                      color: '#111114',
+                    }}
+                  >
+                    {kbNumLabel}
+                  </div>
+                  <div
+                    style={{
+                      flex: 3.6,
+                      borderRadius: 6,
+                      background: 'rgba(255, 255, 255, 0.96)',
+                      boxShadow: '0 1px 1.5px rgba(0,0,0,0.16)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      fontSize: 14,
+                      color: '#111114',
+                    }}
+                  >
+                    {kbSpaceLabel}
+                  </div>
+                  <div
+                    style={{
+                      flex: 1.2,
+                      borderRadius: 6,
+                      background: '#007aff',
+                      boxShadow: '0 1px 1.5px rgba(0,0,0,0.16)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      fontSize: 14,
+                      fontWeight: 500,
+                      color: '#ffffff',
+                    }}
+                  >
+                    {kbReturnLabel}
+                  </div>
+                </div>
+              </div>
+            </div>
 
             <div
               style={{

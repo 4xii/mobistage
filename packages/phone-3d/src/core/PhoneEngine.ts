@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type {
   CameraPreset,
+  CameraState,
   DeviceId,
   DeviceSpec,
   DuoPose,
@@ -1567,6 +1568,8 @@ export function createPhoneEngine(
         ? 54
         : options.showCutout && cutoutStyle === 'island-compact'
         ? 50
+        : options.statusBarStyle !== 'hidden'
+        ? 44
         : 0;
 
     const emitHidden = (hiddenReason: ScreenProjectionState['hiddenReason']) => {
@@ -2391,6 +2394,27 @@ export function createPhoneEngine(
     setDynamicIsland,
     setPreviewMode: setPreviewModeInternal,
     resetCamera: () => setCameraPreset('hero', false),
+    getCameraState: (): CameraState => ({
+      position: [
+        Number(camera.position.x.toFixed(3)),
+        Number(camera.position.y.toFixed(3)),
+        Number(camera.position.z.toFixed(3)),
+      ],
+      target: [
+        Number(controls.target.x.toFixed(3)),
+        Number(controls.target.y.toFixed(3)),
+        Number(controls.target.z.toFixed(3)),
+      ],
+    }),
+    setCameraState: (state: CameraState, instant = false) => {
+      activeChoreo = null;
+      startSphericalCameraTransition(
+        new THREE.Vector3(...state.position),
+        new THREE.Vector3(...state.target),
+        0.65,
+        instant
+      );
+    },
     captureSnapshot,
     getStats,
     dispose,

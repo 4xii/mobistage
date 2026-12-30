@@ -41,6 +41,7 @@ export type {
   FinishSpec,
   LightingPreset,
   CameraPreset,
+  CameraState,
   ScreenFit,
   SampleScreenId,
   MediaSource,

@@ -88,6 +88,7 @@ export interface StudioStrings {
   stageShadow: string;
 
   snapshotTooltip: string;
+  shareTooltip: string;
   codeTooltip: string;
   codeTitle: string;
   copy: string;
@@ -107,6 +108,8 @@ export interface StudioStrings {
   toastLoaded: string;
   toastLoadedCover: string;
   toastSnapshot: string;
+  toastShareCopied: string;
+  toastShareLocalMedia: string;
   toastSwitcherOn: string;
   toastSwitcherOff: string;
   appPreviewTitle: string;
@@ -187,6 +190,7 @@ export const STRINGS: Record<LocaleId, StudioStrings> = {
     stageShadow: '地面投影',
 
     snapshotTooltip: '导出 PNG 截图',
+    shareTooltip: '复制分享链接',
     codeTooltip: '嵌入代码',
     codeTitle: '嵌入预览组件',
     copy: '复制',
@@ -206,6 +210,8 @@ export const STRINGS: Record<LocaleId, StudioStrings> = {
     toastLoaded: '已载入预览素材',
     toastLoadedCover: '已载入外屏素材',
     toastSnapshot: '已导出高清 PNG 截图',
+    toastShareCopied: '已复制分享链接',
+    toastShareLocalMedia: '已复制链接（本地素材无法随链接分享）',
     toastSwitcherOn: '多任务卡片视图',
     toastSwitcherOff: '返回应用视图',
     appPreviewTitle: '当前预览',
@@ -284,6 +290,7 @@ export const STRINGS: Record<LocaleId, StudioStrings> = {
     stageShadow: 'Floor shadow',
 
     snapshotTooltip: 'Export PNG snapshot',
+    shareTooltip: 'Copy share link',
     codeTooltip: 'Embed code',
     codeTitle: 'Embed preview component',
     copy: 'Copy',
@@ -303,6 +310,8 @@ export const STRINGS: Record<LocaleId, StudioStrings> = {
     toastLoaded: 'Loaded preview media',
     toastLoadedCover: 'Loaded cover media',
     toastSnapshot: 'Saved PNG snapshot',
+    toastShareCopied: 'Share link copied',
+    toastShareLocalMedia: 'Link copied (local media cannot be shared)',
     toastSwitcherOn: 'App Switcher',
     toastSwitcherOff: 'App view',
     appPreviewTitle: 'Preview',
@@ -381,6 +390,7 @@ export const STRINGS: Record<LocaleId, StudioStrings> = {
     stageShadow: 'ظل الأرضية',
 
     snapshotTooltip: 'حفظ لقطة PNG',
+    shareTooltip: 'نسخ رابط المشاركة',
     codeTooltip: 'كود التضمين',
     codeTitle: 'تضمين المكوّن',
     copy: 'نسخ',
@@ -400,6 +410,8 @@ export const STRINGS: Record<LocaleId, StudioStrings> = {
     toastLoaded: 'تم تحميل المحتوى',
     toastLoadedCover: 'تم تحميل محتوى الشاشة الخارجية',
     toastSnapshot: 'تم حفظ لقطة PNG',
+    toastShareCopied: 'تم نسخ رابط المشاركة',
+    toastShareLocalMedia: 'تم نسخ الرابط (لا يمكن مشاركة الوسائط المحلية)',
     toastSwitcherOn: 'مبدّل التطبيقات',
     toastSwitcherOff: 'عرض التطبيق',
     appPreviewTitle: 'معاينة',

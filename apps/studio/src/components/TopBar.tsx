@@ -7,6 +7,7 @@ import {
   Globe,
   ImagePlus,
   Moon,
+  Share2,
   Sun,
 } from 'lucide-react';
 import {
@@ -90,6 +91,7 @@ interface TopBarProps {
   onToggleShadow: () => void;
 
   onSnapshot: () => void;
+  onShare: () => void;
   onOpenCode: () => void;
   onPopoverSideChange?: (side: 'start' | 'end' | null) => void;
   strings: StudioStrings;
@@ -138,6 +140,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onChangeBackdrop,
   onToggleShadow,
   onSnapshot,
+  onShare,
   onOpenCode,
   onPopoverSideChange,
   strings,
@@ -152,6 +155,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [urlInput, setUrlInput] = useState(
     source.type === 'url' ? source.url : 'https://example.com'
   );
+  useEffect(() => {
+    if (source.type === 'url') {
+      setUrlInput(source.url);
+    }
+  }, [source]);
   const headerRef = useRef<HTMLElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const coverFileRef = useRef<HTMLInputElement | null>(null);
@@ -189,12 +197,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   const hasDynamicIsland = spec.cutout === 'island' || spec.cutout === 'island-compact';
   const hasMultiHigGuides = spec.isFoldable && !isCoverActive;
-
-  useEffect(() => {
-    if (openPopover === 'audit' && !hasMultiHigGuides) {
-      setOpenPopover(null);
-    }
-  }, [openPopover, hasMultiHigGuides]);
 
   const hasAuditActive = hasMultiHigGuides
     ? Boolean(auditOverlay.bars || auditOverlay.foldRegion || auditOverlay.innerCameraActive)
@@ -619,27 +621,20 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
 
-        {/* 5. Apple HIG Layout Guides (1-click toggle when only Safe Area applies; popover on Duo inner screen) */}
+        {/* 5. Apple HIG Layout Guides (always opens popover for consistent UX) */}
         <div className="popover-host">
           <button
             type="button"
             className={`tool-btn ${openPopover === 'audit' || hasAuditActive ? 'active' : ''}`}
-            onClick={() => {
-              if (hasMultiHigGuides) {
-                togglePopover('audit');
-              } else {
-                setOpenPopover(null);
-                onChangeAuditOverlay({ bars: !auditOverlay.bars });
-              }
-            }}
-            title={hasMultiHigGuides ? strings.auditTooltip : strings.auditBars}
-            aria-label={hasMultiHigGuides ? strings.auditTooltip : strings.auditBars}
-            aria-pressed={!hasMultiHigGuides ? Boolean(auditOverlay.bars) : undefined}
+            onClick={() => togglePopover('audit')}
+            title={strings.auditTooltip}
+            aria-label={strings.auditTooltip}
+            aria-expanded={openPopover === 'audit'}
           >
             <IconSafeArea size={18} />
           </button>
 
-          {openPopover === 'audit' && hasMultiHigGuides && (
+          {openPopover === 'audit' && (
             <div className="popover popover-end" role="dialog">
               <div className="popover-title">{strings.auditTitle}</div>
               <label className="switch-row">
@@ -652,32 +647,36 @@ export const TopBar: React.FC<TopBarProps> = ({
                   onClick={() => onChangeAuditOverlay({ bars: !auditOverlay.bars })}
                 />
               </label>
-              <label className="switch-row">
-                <span>{strings.auditFoldRegion}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(auditOverlay.foldRegion)}
-                  className={`switch ${auditOverlay.foldRegion ? 'on' : ''}`}
-                  onClick={() =>
-                    onChangeAuditOverlay({ foldRegion: !auditOverlay.foldRegion })
-                  }
-                />
-              </label>
-              <label className="switch-row">
-                <span>{strings.auditInnerCamera}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(auditOverlay.innerCameraActive)}
-                  className={`switch ${auditOverlay.innerCameraActive ? 'on' : ''}`}
-                  onClick={() =>
-                    onChangeAuditOverlay({
-                      innerCameraActive: !auditOverlay.innerCameraActive,
-                    })
-                  }
-                />
-              </label>
+              {hasMultiHigGuides && (
+                <>
+                  <label className="switch-row">
+                    <span>{strings.auditFoldRegion}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(auditOverlay.foldRegion)}
+                      className={`switch ${auditOverlay.foldRegion ? 'on' : ''}`}
+                      onClick={() =>
+                        onChangeAuditOverlay({ foldRegion: !auditOverlay.foldRegion })
+                      }
+                    />
+                  </label>
+                  <label className="switch-row">
+                    <span>{strings.auditInnerCamera}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(auditOverlay.innerCameraActive)}
+                      className={`switch ${auditOverlay.innerCameraActive ? 'on' : ''}`}
+                      onClick={() =>
+                        onChangeAuditOverlay({
+                          innerCameraActive: !auditOverlay.innerCameraActive,
+                        })
+                      }
+                    />
+                  </label>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -805,7 +804,18 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
 
-        {/* 9. Export PNG Snapshot */}
+        {/* 9. Copy Share Link */}
+        <button
+          type="button"
+          className="tool-btn"
+          onClick={onShare}
+          title={strings.shareTooltip}
+          aria-label={strings.shareTooltip}
+        >
+          <Share2 size={16} strokeWidth={1.65} />
+        </button>
+
+        {/* 10. Export PNG Snapshot */}
         <button
           type="button"
           className="tool-btn"
@@ -816,7 +826,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <Camera size={17} strokeWidth={1.55} />
         </button>
 
-        {/* 10. Embed Code */}
+        {/* 11. Embed Code */}
         <button
           type="button"
           className="tool-btn hide-compact"

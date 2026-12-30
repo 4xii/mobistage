@@ -289,6 +289,11 @@ export interface ScreenProjectionState {
   reflection: number;
 }
 
+export interface CameraState {
+  position: [number, number, number];
+  target: [number, number, number];
+}
+
 export interface PhoneEngineHandle {
   update(patch: Partial<PhoneEngineOptions>): void;
   setCameraPreset(preset: CameraPreset, instant?: boolean): void;
@@ -312,6 +317,8 @@ export interface PhoneEngineHandle {
   /** Switch between normal app view, swipe-up App Switcher, and soft keyboard */
   setPreviewMode(mode: ScreenPreviewMode): void;
   resetCamera(): void;
+  getCameraState(): CameraState;
+  setCameraState(state: CameraState, instant?: boolean): void;
   captureSnapshot(options?: { scale?: number; background?: string | null }): Promise<string>;
   getStats(): PerfStats;
   dispose(): void;
