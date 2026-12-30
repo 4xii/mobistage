@@ -3,10 +3,93 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MobiStage — 3D iPhone & iPhone Duo Preview Studio</title>
+    <title>MobiStage — Interactive 3D iPhone & Foldable Phone Preview Studio</title>
+    <meta
+      name="description"
+      content="Open-source interactive 3D iPhone and foldable iPhone Duo mockup & preview engine built with Three.js. Showcase screenshots, videos, or live web URLs in React, Vue, Svelte, or Vanilla TypeScript."
+    />
+    <meta
+      name="keywords"
+      content="3D phone preview, iPhone mockup, phone mockup, foldable iPhone, iPhone Duo, device frame, Three.js, WebGL, CSS3D, live URL preview, mobile preview, React, Vue, Svelte, MobiStage"
+    />
+    <meta name="author" content="4xi" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://4xii.github.io/mobistage/" />
+
+    <!-- Open Graph / Social Sharing -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MobiStage" />
+    <meta property="og:url" content="https://4xii.github.io/mobistage/" />
+    <meta
+      property="og:title"
+      content="MobiStage — Interactive 3D iPhone & Foldable Phone Preview Studio"
+    />
+    <meta
+      property="og:description"
+      content="Open-source 3D iPhone & foldable iPhone Duo preview engine for screenshots, videos, and live web URLs. Built on Three.js for React and framework-agnostic apps."
+    />
+    <meta property="og:image" content="https://4xii.github.io/mobistage/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="MobiStage 3D iPhone and foldable phone preview engine banner" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="MobiStage — Interactive 3D iPhone & Foldable Phone Preview Studio"
+    />
+    <meta
+      name="twitter:description"
+      content="Open-source 3D iPhone & foldable iPhone Duo mockup & live URL preview engine built on Three.js."
+    />
+    <meta name="twitter:image" content="https://4xii.github.io/mobistage/og-image.png" />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "MobiStage",
+        "url": "https://4xii.github.io/mobistage/",
+        "codeRepository": "https://github.com/4xii/mobistage",
+        "image": "https://4xii.github.io/mobistage/og-image.png",
+        "description": "Open-source interactive 3D iPhone and foldable iPhone Duo mockup and real-time preview engine for screenshots, videos, and live web URLs.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "license": "https://opensource.org/licenses/MIT",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "4xi",
+          "url": "https://github.com/4xii"
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width: 720px; margin: 48px auto; padding: 0 24px; font-family: system-ui, sans-serif; line-height: 1.6;">
+        <h1>MobiStage — Interactive 3D iPhone &amp; Foldable Phone Preview Studio</h1>
+        <p>
+          Open-source, decoupled 3D iPhone and foldable iPhone Duo real-time preview engine built with Three.js.
+          Drop in screenshots, videos, built-in iOS-inspired screens, or live web URLs (via projective CSS3D
+          <code>matrix3d</code> iframe overlay) using React (<code>&lt;PhoneStage /&gt;</code> /
+          <code>&lt;Phone3D /&gt;</code>) or the framework-agnostic <code>mobistage/core</code> entrypoint for
+          Vue, Svelte, Solid, and Vanilla TypeScript.
+        </p>
+        <ul>
+          <li><a href="https://github.com/4xii/mobistage">GitHub Repository</a></li>
+          <li><a href="https://www.npmjs.com/package/mobistage">npm Package (mobistage)</a></li>
+          <li><a href="https://4xii.github.io/mobistage/llms.txt">AI Coding Context (llms.txt)</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,9 +1,13 @@
 # MobiStage (`mobistage`)
 
+English | [简体中文](./README.zh-CN.md)
+
 [![npm version](https://img.shields.io/npm/v/mobistage?color=0071e3)](https://www.npmjs.com/package/mobistage)
 [![CI](https://github.com/4xii/mobistage/actions/workflows/ci.yml/badge.svg)](https://github.com/4xii/mobistage/actions/workflows/ci.yml)
 [![Playground](https://img.shields.io/badge/Playground-GitHub%20Pages-black?logo=github)](https://4xii.github.io/mobistage/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
+![MobiStage — 3D iPhone & Foldable Preview Engine](./apps/studio/public/og-image.png)
 
 Open-source, decoupled **3D iPhone & foldable iPhone Duo** real-time preview engine for the web. Drop in screenshots, videos, built-in iOS-inspired screens, or live web URLs (`matrix3d` projective iframe overlay) — with **zero** bloated workbench dependencies bundled inside the core component.
 
