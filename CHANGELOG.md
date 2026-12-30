@@ -2,6 +2,11 @@
 
 All notable changes to `mobistage` and MobiStage Studio are documented in this file.
 
+## [0.3.3] - 2026-12-30
+
+### Changes
+- fix: keep live web preview visible and avoid Home Screen card in App Switcher
+
 ## [0.3.2] - 2026-12-30
 
 ### Changes
