@@ -2,6 +2,11 @@
 
 All notable changes to `mobistage` and MobiStage Studio are documented in this file.
 
+## [0.3.2] - 2026-12-30
+
+### Changes
+- perf: optimize playground frame rate and interaction latency
+
 ## [0.3.1] - 2026-12-30
 
 ### Changes
