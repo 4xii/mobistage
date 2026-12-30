@@ -7,6 +7,8 @@
 [![Playground](https://img.shields.io/badge/Playground-GitHub%20Pages-black?logo=github)](https://4xii.github.io/mobistage/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
+![MobiStage — 3D iPhone 与折叠屏 iPhone Duo 预览引擎](./apps/studio/public/og-image.png)
+
 开源、解耦的 **3D iPhone 与折叠屏 iPhone Duo 实时手机预览 / 样机引擎**（基于 Three.js）。支持直接放入截图、视频、内置 iOS 风格示例界面，或通过 `matrix3d` 透视 `iframe` 叠加层实时嵌入网页 URL，且核心组件**不捆绑**任何冗余工作台依赖。
 
 - **在线演练场（Playground）：** https://4xii.github.io/mobistage/
