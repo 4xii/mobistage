@@ -48,11 +48,11 @@ jobs:
             exit 1
           fi
 
-      - name: Typecheck
-        run: pnpm typecheck
-
       - name: Build mobistage
         run: pnpm build:lib
+
+      - name: Typecheck
+        run: pnpm typecheck
 
       - name: Check npm tarball
         working-directory: packages/phone-3d

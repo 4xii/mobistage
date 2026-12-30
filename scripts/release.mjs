@@ -85,8 +85,9 @@ if (existingTag) {
 }
 
 // 3. Verify typecheck, build, and npm pack
+run('pnpm build:lib');
 run('pnpm typecheck');
-run('pnpm build');
+run('pnpm build:studio');
 run('npm pack --dry-run', { cwd: resolve(ROOT, 'packages/phone-3d') });
 
 if (dryRun) {

@@ -29,11 +29,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build library
+        run: pnpm build:lib
+
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Build library and Studio
-        run: pnpm build
+      - name: Build Studio
+        run: pnpm build:studio
 
       - name: Verify npm package tarball
         working-directory: packages/phone-3d
